@@ -3,7 +3,7 @@
 date : 2026-10-20
 auteur : dilan
 statut : proposée
-commits concernes : a renseigner apres relecture
+commits concernes : cbfdae8 (instantane, restauration et tests)
 
 ## contexte
 
@@ -23,10 +23,12 @@ laisser la restauration du monde au coordinateur
 
 ## ce que nous avons decide, et pourquoi
 
-la separation est implementee pour garder la vm independante du monde
+la separation est implementee dans le perimetre demande par dilan pour garder la vm independante du monde
+aucune validation collective n'est declaree
 finish_turn restaure la memoire sur faute ou erreur de callback
 une faute vm donne un rapport ; une erreur de communication remonte sans TurnResult
 tests/vm_turn.rs verifie une ecriture STORE annulee, le rapport conserve et le monde restaure seulement par l'appelant
+la restauration du monde et energy -= 1 meme sur faute restent au futur coordinateur du match
 
 relecture et comprehension de dilan : a verifier
 

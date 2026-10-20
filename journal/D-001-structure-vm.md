@@ -3,7 +3,7 @@
 date : 2026-10-19
 auteur : dilan
 statut : proposée
-commits concernés : à renseigner après relecture
+commits concernés : adc1156 (package et modules), 4097360 (ci)
 
 ## contexte
 
@@ -25,9 +25,12 @@ un document separe pour les interfaces a aussi ete proposé, puis retiré a la d
 
 la base utilise un seul package pour limiter la configuration
 la bibliotheque est reutilisable par les tests et les futures commandes
-exec --listen et run analysent les arguments et signalent que l'execution reste a faire
+dans adc1156, exec --listen et run analysaient seulement les arguments
+depuis cbfdae8 et 40f3e86, ces commandes executent un tour et servent les connexions TCP
+src/lib.rs expose les modules, src/main.rs porte la cli, Cargo.toml garde un package unique
 
-le code est en place, dilan doit encore le relire et vincent le revoir
+le choix est implemente dans le perimetre demande par dilan, sans validation collective declaree
+dilan doit encore relire cette entree et vincent revoir la base
 comprehension initiale : a completer par dilan avant validation
 
 ## ce qui nous ferait changer d'avis
