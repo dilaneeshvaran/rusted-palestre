@@ -1,3 +1,5 @@
+use crate::fault::Fault;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Instruction {
     Halt,
@@ -41,4 +43,67 @@ pub enum Instruction {
     Rand,
     Gas,
     Trace,
+}
+pub fn decode(code: &[u8], pc: usize) -> Result<(Instruction, usize), Fault> {
+    let opcode = *code.get(pc).ok_or(Fault::PcOutOfRange)?;
+    if matches!(opcode, 0x01 | 0x02 | 0x40 | 0x41 | 0x42 | 0x50) {
+        let operand = code.get(pc + 1..pc + 3).ok_or(Fault::Truncated)?;
+        let signed = i16::from_be_bytes([operand[0], operand[1]]);
+        let instruction = match opcode {
+            0x01 => Instruction::Pushc(u16::from_be_bytes([operand[0], operand[1]])),
+            0x02 => Instruction::Pushi(signed),
+            0x40 => Instruction::Jmp(signed),
+            0x41 => Instruction::Jz(signed),
+            0x42 => Instruction::Jnz(signed),
+            0x50 => Instruction::Call(signed),
+            _ => return Err(Fault::BadOpcode),
+        };
+        return Ok((instruction, 3));
+    }
+    if opcode == 0x60 || opcode == 0x61 {
+        let operand = *code.get(pc + 1).ok_or(Fault::Truncated)?;
+        let instruction = if opcode == 0x60 {
+            Instruction::Sense(operand)
+        } else {
+            Instruction::Act(operand)
+        };
+        return Ok((instruction, 2));
+    }
+    let instruction = match opcode {
+        0x00 => Instruction::Halt,
+        0x03 => Instruction::Pop,
+        0x04 => Instruction::Dup,
+        0x05 => Instruction::Swap,
+        0x06 => Instruction::Over,
+        0x07 => Instruction::Rot,
+        0x08 => Instruction::Pushcx,
+        0x10 => Instruction::Add,
+        0x11 => Instruction::Sub,
+        0x12 => Instruction::Mul,
+        0x13 => Instruction::Div,
+        0x14 => Instruction::Mod,
+        0x15 => Instruction::Neg,
+        0x20 => Instruction::Eq,
+        0x21 => Instruction::Lt,
+        0x22 => Instruction::Gt,
+        0x23 => Instruction::Not,
+        0x24 => Instruction::And,
+        0x25 => Instruction::Or,
+        0x26 => Instruction::Xor,
+        0x27 => Instruction::Shl,
+        0x28 => Instruction::Shr,
+        0x29 => Instruction::Bnot,
+        0x2D => Instruction::Sar,
+        0x30 => Instruction::Load,
+        0x31 => Instruction::Store,
+        0x43 => Instruction::Jumpdest,
+        0x44 => Instruction::Jmpx,
+        0x51 => Instruction::Ret,
+        0x52 => Instruction::Callx,
+        0x70 => Instruction::Rand,
+        0x71 => Instruction::Gas,
+        0xF0 => Instruction::Trace,
+        _ => return Err(Fault::BadOpcode),
+    };
+    Ok((instruction, 1))
 }
