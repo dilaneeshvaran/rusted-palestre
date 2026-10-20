@@ -501,3 +501,211 @@ fn large_trace_result_uses_the_server_frame_limit_and_survives_a_fault() -> io::
     assert!(trace.iter().all(|value| value == i64::MIN));
     Ok(())
 }
+
+#[test]
+fn complete_transcripts_repeat_across_connections_for_all_sensors_and_actions() -> io::Result<()> {
+    for (action, name) in [(0, "MOVE"), (1, "TAKE"), (2, "DROP"), (3, "EAT")] {
+        for ok in [false, true] {
+            let mut previous = None;
+            for _ in 0..2 {
+                let mut peer = Peer::new()?;
+                peer.open();
+                let mut code = Vec::new();
+                for sensor in 0..=13 {
+                    code.extend_from_slice(&[0x60, sensor, 0xF0]);
+                }
+                code.extend_from_slice(&[0x70, 0x04, 0xF0, 0x61, action, 0xF0, 0x70, 0xF0, 0]);
+                let session = peer.submit(&code);
+                let memory = vec![i64::MAX; 256];
+                peer.exec(&session, memory.clone(), 1000);
+                let mut transcript = Vec::new();
+                let mut trace = Vec::new();
+                for sensor in 0..=13 {
+                    let payload = peer.receive_raw(SENSE);
+                    assert_eq!(payload, format!("{{\"k\":{sensor}}}").as_bytes());
+                    write_frame(&mut transcript, SENSE, &payload, SERVER_PAYLOAD_MAX)?;
+                    let value = i64::MIN + sensor;
+                    peer.json(SENSED, json!({"value": value}));
+                    trace.push(value);
+                }
+                for (callback, expected, reply, response) in [
+                    (RAND, b"{}".to_vec(), DREW, json!({"value": i64::MIN})),
+                    (
+                        ACT,
+                        format!("{{\"kind\":\"{name}\",\"arg\":{}}}", i64::MIN).into_bytes(),
+                        ACTED,
+                        json!({"ok": ok}),
+                    ),
+                    (RAND, b"{}".to_vec(), DREW, json!({"value": i64::MAX})),
+                ] {
+                    let payload = peer.receive_raw(callback);
+                    assert_eq!(payload, expected);
+                    write_frame(&mut transcript, callback, &payload, SERVER_PAYLOAD_MAX)?;
+                    peer.json(reply, response);
+                }
+                trace.extend([i64::MIN, i64::from(ok), i64::MAX]);
+                let result = peer.receive_raw(RESULT);
+                assert_eq!(
+                    serde_json::from_slice::<Value>(&result)?,
+                    json!({
+                        "mem": memory, "gas_used": 152, "fault": null,
+                        "act": {"kind": name, "arg": i64::MIN, "ok": ok}, "trace": trace
+                    })
+                );
+                write_frame(&mut transcript, RESULT, &result, SERVER_PAYLOAD_MAX)?;
+                if let Some(previous) = &previous {
+                    assert_eq!(&transcript, previous);
+                }
+                previous = Some(transcript);
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn result_waits_for_the_complete_reply_to_each_callback() -> io::Result<()> {
+    for (code, callback, reply, response) in [
+        (vec![0x60, 2, 0], SENSE, SENSED, b"{\"value\":7}".as_slice()),
+        (vec![0x02, 0, 0, 0x61, 0, 0], ACT, ACTED, b"{\"ok\":false}"),
+        (vec![0x70, 0], RAND, DREW, b"{\"value\":42}"),
+    ] {
+        let mut peer = Peer::new()?;
+        peer.open();
+        let session = peer.submit(&code);
+        peer.exec(&session, vec![0; 256], 1000);
+        peer.receive(callback);
+        let mut frame = Vec::new();
+        write_frame(&mut frame, reply, response, CLIENT_PAYLOAD_MAX)?;
+        peer.stream.write_all(&frame[..frame.len() - 1])?;
+        peer.stream
+            .set_read_timeout(Some(Duration::from_millis(100)))?;
+        let error = peer.stream.read(&mut [0]).unwrap_err();
+        assert!(matches!(
+            error.kind(),
+            io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+        ));
+        peer.stream.set_read_timeout(Some(Duration::from_secs(5)))?;
+        peer.stream.write_all(&frame[frame.len() - 1..])?;
+        assert_eq!(peer.receive(RESULT)["fault"], Value::Null);
+    }
+    Ok(())
+}
+
+#[test]
+fn disconnect_at_every_reply_boundary_closes_without_result() -> io::Result<()> {
+    for (code, callback, reply, response) in [
+        (vec![0x60, 2, 0], SENSE, SENSED, b"{\"value\":7}".as_slice()),
+        (vec![0x02, 0, 0, 0x61, 0, 0], ACT, ACTED, b"{\"ok\":true}"),
+        (vec![0x70, 0], RAND, DREW, b"{\"value\":42}"),
+    ] {
+        let mut frame = Vec::new();
+        write_frame(&mut frame, reply, response, CLIENT_PAYLOAD_MAX)?;
+        for cut in 0..frame.len() {
+            let mut peer = Peer::new()?;
+            peer.open();
+            let session = peer.submit(&code);
+            peer.exec(&session, vec![0; 256], 1000);
+            peer.receive(callback);
+            peer.stream.write_all(&frame[..cut])?;
+            peer.stream.shutdown(Shutdown::Write)?;
+            if cut == 0 {
+                peer.closed();
+            } else {
+                peer.error("bad_frame", true);
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn every_sensor_fault_keeps_the_attempted_action_and_execution_report() -> io::Result<()> {
+    let mut peer = Peer::new()?;
+    peer.open();
+    let session = peer.submit(&[
+        0x02, 0, 9, 0x02, 0, 0, 0x31, 0x70, 0xF0, 0x02, 0, 7, 0x61, 1, 0xF0, 0x60, 2, 0x70, 0,
+    ]);
+    for fault in [
+        "BadConst",
+        "BadOpcode",
+        "Truncated",
+        "PcOutOfRange",
+        "BadJump",
+        "StackUnderflow",
+        "StackOverflow",
+        "CallStackOverflow",
+        "CallStackUnderflow",
+        "OutOfGas",
+        "DivByZero",
+        "OutOfBounds",
+        "BadSensor",
+        "BadAction",
+        "AlreadyActed",
+    ] {
+        peer.exec(&session, vec![3; 256], 1000);
+        peer.receive(RAND);
+        peer.json(DREW, json!({"value": 42}));
+        peer.receive(ACT);
+        peer.json(ACTED, json!({"ok": true}));
+        peer.receive(SENSE);
+        peer.json(SENSED, json!({"fault": fault}));
+        assert_eq!(
+            peer.receive(RESULT),
+            json!({
+                "mem": vec![3; 256], "gas_used": 35, "fault": fault,
+                "act": {"kind": "TAKE", "arg": 7, "ok": true}, "trace": [42, 1]
+            })
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn runtime_faults_from_bytecode_have_conforming_remote_results() -> io::Result<()> {
+    let mut full_stack = Vec::new();
+    for _ in 0..65 {
+        full_stack.extend_from_slice(&[0x02, 0, 0]);
+    }
+    let mut peer = Peer::new()?;
+    peer.open();
+    for (code, budget, fault, gas) in [
+        (vec![0x01, 0, 0], 100, "BadConst", 1),
+        (vec![0xFF], 100, "BadOpcode", 0),
+        (vec![0x02, 0], 100, "Truncated", 0),
+        (vec![0x02, 0, 0], 100, "PcOutOfRange", 1),
+        (vec![0x40, 0, 0], 100, "BadJump", 2),
+        (vec![0x03], 100, "StackUnderflow", 1),
+        (full_stack, 100, "StackOverflow", 65),
+        (vec![0x43, 0x50, 0xFF, 0xFC], 1000, "CallStackOverflow", 119),
+        (vec![0x51], 100, "CallStackUnderflow", 4),
+        (vec![0x70], 1, "OutOfGas", 0),
+        (vec![0x02, 0, 1, 0x02, 0, 0, 0x13], 100, "DivByZero", 9),
+        (vec![0x02, 0xFF, 0xFF, 0x30], 100, "OutOfBounds", 5),
+        (vec![0x60, 255], 100, "BadSensor", 8),
+        (vec![0x02, 0, 0, 0x61, 255], 100, "BadAction", 13),
+    ] {
+        let session = peer.submit(&code);
+        peer.exec(&session, vec![7; 256], budget);
+        assert_eq!(
+            peer.receive(RESULT),
+            json!({
+                "mem": vec![7; 256], "gas_used": gas, "fault": fault, "act": null, "trace": []
+            })
+        );
+    }
+    let session = peer.submit(&[0x02, 0, 0, 0x61, 0, 0x61, 0, 0x70, 0]);
+    for ok in [false, true] {
+        peer.exec(&session, vec![7; 256], 100);
+        peer.receive(ACT);
+        peer.json(ACTED, json!({"ok": ok}));
+        assert_eq!(
+            peer.receive(RESULT),
+            json!({
+                "mem": vec![7; 256], "gas_used": 25, "fault": "AlreadyActed",
+                "act": {"kind": "MOVE", "arg": 0, "ok": ok}, "trace": []
+            })
+        );
+    }
+    Ok(())
+}

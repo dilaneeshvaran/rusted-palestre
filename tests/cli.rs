@@ -80,6 +80,52 @@ fn exec_reports_a_bind_error() -> io::Result<()> {
 }
 
 #[test]
+fn real_client_and_server_match_local_reports_on_ipv4_and_ipv6() -> io::Result<()> {
+    for address in ["127.0.0.1:0", "[::1]:0"] {
+        let child = Command::new(env!("CARGO_BIN_EXE_palestre"))
+            .args(["exec", "--listen", address])
+            .stdout(Stdio::piped())
+            .spawn()?;
+        let mut server = ServerProcess(child);
+        let mut line = String::new();
+        BufReader::new(server.0.stdout.take().unwrap()).read_line(&mut line)?;
+        let bound = line.trim().strip_prefix("listening on ").unwrap();
+        for action in 0..4 {
+            for end in [0, 0xFF] {
+                let file = PbcFile::create(
+                    "remote callbacks with spaces",
+                    &pbc(&[
+                        0x60, 2, 0xF0, 0x70, 0xF0, 0x02, 0, 0, 0x61, action, 0xF0, 0x70, 0xF0, end,
+                    ]),
+                )?;
+                let local = file.run()?;
+                let remote = Command::new(env!("CARGO_BIN_EXE_palestre"))
+                    .args(["client", bound])
+                    .arg(&file.0)
+                    .output()?;
+                assert_eq!(
+                    remote.status.code(),
+                    local.status.code(),
+                    "{}",
+                    String::from_utf8_lossy(&remote.stderr)
+                );
+                assert_eq!(remote.stdout, local.stdout);
+                assert_eq!(remote.stderr, local.stderr);
+            }
+        }
+        let bad = PbcFile::create("remote bad header", b"not a program")?;
+        let output = Command::new(env!("CARGO_BIN_EXE_palestre"))
+            .args(["client", bound])
+            .arg(&bad.0)
+            .output()?;
+        assert_eq!(output.status.code(), Some(1));
+        assert!(output.stdout.is_empty());
+        assert!(String::from_utf8_lossy(&output.stderr).contains("bad_program"));
+    }
+    Ok(())
+}
+
+#[test]
 fn run_reports_a_missing_file() -> io::Result<()> {
     let output = palestre(&["run", "test files/missing.pbc"])?;
     assert_eq!(output.status.code(), Some(1));
@@ -188,6 +234,7 @@ fn help_and_version_succeed() -> io::Result<()> {
     let help = String::from_utf8_lossy(&output.stdout);
     assert!(help.contains("exec"));
     assert!(help.contains("run"));
+    assert!(help.contains("client"));
 
     let output = palestre(&["--version"])?;
     assert!(output.status.success());
@@ -207,6 +254,9 @@ fn invalid_arguments_are_rejected() -> io::Result<()> {
         &["exec", "--listen", "127.0.0.1:9000", "--unknown"],
         &["run"],
         &["run", "one.pbc", "two.pbc"],
+        &["client"],
+        &["client", "127.0.0.1:9000"],
+        &["client", "invalid", "program.pbc"],
     ];
 
     for args in cases {
