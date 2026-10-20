@@ -1,4 +1,3 @@
-use palestre::decode::Instruction;
 use palestre::env::{ActionKind, Environment, EnvironmentError};
 use palestre::fault::Fault;
 use palestre::pbc::Program;
@@ -20,41 +19,13 @@ impl Environment for UnusedEnvironment {
     }
 }
 
-// this fixture covers the core opcodes while the full decoder is pending
-fn decode_fixture(code: &[u8], pc: usize) -> Result<(Instruction, usize), Fault> {
-    let opcode = code.get(pc).copied().ok_or(Fault::PcOutOfRange)?;
-    if opcode == 0x01 || opcode == 0x02 {
-        let bytes = code.get(pc + 1..pc + 3).ok_or(Fault::Truncated)?;
-        let instruction = if opcode == 0x01 {
-            Instruction::Pushc(u16::from_be_bytes([bytes[0], bytes[1]]))
-        } else {
-            Instruction::Pushi(i16::from_be_bytes([bytes[0], bytes[1]]))
-        };
-        return Ok((instruction, 3));
-    }
-    let instruction = match opcode {
-        0x00 => Instruction::Halt,
-        0x03 => Instruction::Pop,
-        0x04 => Instruction::Dup,
-        0x05 => Instruction::Swap,
-        0x06 => Instruction::Over,
-        0x07 => Instruction::Rot,
-        0x08 => Instruction::Pushcx,
-        0x71 => Instruction::Gas,
-        0xF0 => Instruction::Trace,
-        _ => return Err(Fault::BadOpcode),
-    };
-    Ok((instruction, 1))
-}
-
 fn run(code: Vec<u8>, constants: Vec<i64>, budget: u16) -> TurnResult {
     Machine::new()
-        .run_turn_with_decoder(
+        .run_turn(
             &Program { constants, code },
             &mut [0; MEMORY_SIZE],
             budget,
             &mut UnusedEnvironment,
-            decode_fixture,
         )
         .unwrap()
 }
@@ -339,7 +310,7 @@ fn machine_resets_each_turn_and_preserves_the_supplied_memory() {
             _ => (3, None, vec![998]),
         };
         let result = machine
-            .run_turn_with_decoder(
+            .run_turn(
                 &Program {
                     constants: vec![],
                     code,
@@ -347,7 +318,6 @@ fn machine_resets_each_turn_and_preserves_the_supplied_memory() {
                 &mut memory,
                 DEFAULT_GAS_BUDGET,
                 &mut UnusedEnvironment,
-                decode_fixture,
             )
             .unwrap();
         assert_eq!((result.gas_used, result.fault, result.trace), expected);
