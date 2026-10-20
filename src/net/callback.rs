@@ -36,7 +36,7 @@ pub fn parse_reply(kind: u8, payload: &[u8]) -> Result<Reply, ErrorCode> {
     Ok(reply)
 }
 
-fn runtime_fault(name: &[u8]) -> Option<Fault> {
+pub(crate) fn runtime_fault(name: &[u8]) -> Option<Fault> {
     [
         Fault::BadConst,
         Fault::BadOpcode,
