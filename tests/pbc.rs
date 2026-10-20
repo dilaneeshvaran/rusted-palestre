@@ -23,7 +23,10 @@ fn loads_signed_big_endian_constants_and_preserves_code() {
             code: code.to_vec()
         }
     );
-    assert_eq!(Program::load(&file(&[], &[0])).unwrap().constants, []);
+    assert!(Program::load(&file(&[], &[0]))
+        .unwrap()
+        .constants
+        .is_empty());
 }
 
 #[test]

@@ -1,7 +1,22 @@
 use std::fs;
-use std::io;
+use std::io::{self, BufRead, BufReader};
+use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
-use std::process::{Command, Output};
+use std::process::{Child, Command, Output, Stdio};
+use std::time::Duration;
+
+use palestre::net::frame::{read_frame, write_frame, CLIENT_PAYLOAD_MAX, SERVER_PAYLOAD_MAX};
+use palestre::net::messages::{EXEC, OPEN, READY, RESULT, SESSION, SUBMIT};
+use serde_json::{json, Value};
+
+struct ServerProcess(Child);
+
+impl Drop for ServerProcess {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
 
 fn palestre(args: &[&str]) -> io::Result<Output> {
     Command::new(env!("CARGO_BIN_EXE_palestre"))
@@ -10,14 +25,57 @@ fn palestre(args: &[&str]) -> io::Result<Output> {
 }
 
 #[test]
-fn exec_accepts_ipv4_and_ipv6() -> io::Result<()> {
-    for address in ["127.0.0.1:9000", "[::1]:9000"] {
-        let output = palestre(&["exec", "--listen", address])?;
-        assert!(output.status.success());
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        assert!(stdout.contains(address));
-        assert!(stdout.contains("not implemented yet"));
+fn exec_serves_multiple_connections_on_ipv4_and_ipv6() -> io::Result<()> {
+    for address in ["127.0.0.1:0", "[::1]:0"] {
+        let child = Command::new(env!("CARGO_BIN_EXE_palestre"))
+            .args(["exec", "--listen", address])
+            .stdout(Stdio::piped())
+            .spawn()?;
+        let mut server = ServerProcess(child);
+        let stdout = server.0.stdout.take().unwrap();
+        let mut line = String::new();
+        BufReader::new(stdout).read_line(&mut line)?;
+        let bound = line.trim().strip_prefix("listening on ").unwrap();
+        let first = TcpStream::connect(bound)?;
+        // a client waiting in Greeting must not block the next connection
+        let mut second = TcpStream::connect(bound)?;
+        second.set_read_timeout(Some(Duration::from_secs(5)))?;
+        write_frame(&mut second, OPEN, b"{\"proto\":1}", CLIENT_PAYLOAD_MAX)?;
+        let mut payload = Vec::new();
+        assert_eq!(
+            read_frame(&mut second, &mut payload, SERVER_PAYLOAD_MAX).unwrap(),
+            Some(READY)
+        );
+        write_frame(&mut second, SUBMIT, &pbc(&[0]), CLIENT_PAYLOAD_MAX)?;
+        assert_eq!(
+            read_frame(&mut second, &mut payload, SERVER_PAYLOAD_MAX).unwrap(),
+            Some(SESSION)
+        );
+        let session: Value = serde_json::from_slice(&payload)?;
+        let memory = vec![42; 256];
+        let request = serde_json::to_vec(
+            &json!({"session": session["session"], "mem": memory, "budget": 1000}),
+        )?;
+        write_frame(&mut second, EXEC, &request, CLIENT_PAYLOAD_MAX)?;
+        assert_eq!(
+            read_frame(&mut second, &mut payload, SERVER_PAYLOAD_MAX).unwrap(),
+            Some(RESULT)
+        );
+        assert_eq!(
+            serde_json::from_slice::<Value>(&payload)?,
+            json!({"mem": memory, "gas_used": 0, "fault": null, "act": null, "trace": []})
+        );
+        drop(first);
     }
+    Ok(())
+}
+
+#[test]
+fn exec_reports_a_bind_error() -> io::Result<()> {
+    let listener = TcpListener::bind("127.0.0.1:0")?;
+    let output = palestre(&["exec", "--listen", &listener.local_addr()?.to_string()])?;
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("exec:"));
     Ok(())
 }
 
