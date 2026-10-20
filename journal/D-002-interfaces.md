@@ -3,7 +3,7 @@
 date : 2026-10-19
 auteur : dilan
 statut : adoptée
-commits concernés : à renseigner après relecture
+commits concernés : adc1156 (contrats), cbfdae8 (fonctions et mem dans TurnResult)
 
 ## contexte
 
@@ -35,7 +35,7 @@ ces contrats sont retenus par delegation de dilan pour permettre le travail des 
 - sur faute, la vm restaure la memoire et l'arene restaure le monde, en gardant gaz, trace et action tentée
 - le tampon de trace est reserve avant la boucle d'execution
 
-signatures retenues, fonctions pas encore implementees :
+signatures retenues, implementees depuis cbfdae8 dans src/pbc.rs, src/decode.rs et src/vm.rs :
 
     Program::load(bytes: &[u8]) -> Result<Program, Fault>
     decode(code: &[u8], pc: usize) -> Result<(Instruction, usize), Fault>
@@ -48,7 +48,8 @@ signatures retenues, fonctions pas encore implementees :
         environment: &mut dyn Environment,
     ) -> Result<TurnResult, EnvironmentError>
 
-run_turn sera une methode de Machine
+run_turn est une methode de Machine, TurnResult contient aussi mem depuis cbfdae8
+tests/interfaces.rs verifie le contrat, tests/vm_turn.rs couvre son execution et les erreurs
 comprehension initiale : signatures et callbacks n'etaient pas encore maitrises, dilan a delegue le choix puis relira le code
 transmission aux collegues a faire par dilan
 

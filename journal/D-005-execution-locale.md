@@ -3,7 +3,7 @@
 date : 2026-10-20
 auteur : dilan
 statut : proposée
-commits concernes : a renseigner apres relecture
+commits concernes : cbfdae8 (LocalEnvironment, commande run et tests)
 
 ## contexte
 
@@ -23,6 +23,7 @@ charger le fichier, executer un tour et afficher mem, gas_used, fault, act et tr
 ## ce que nous avons decide, et pourquoi
 
 LocalEnvironment est implemente pour verifier la chaine complete sans attendre le match
+ce choix est implemente dans le perimetre demande par dilan, sans validation collective declaree
 run utilise le vrai loader et le vrai decodeur, avec une memoire initialement nulle et un budget de 1000
 les tests cli chargent de vrais fichiers et verifient le rapport, les fautes et la reproductibilite de RAND
 ce petit environnement ne remplace pas le futur monde du match

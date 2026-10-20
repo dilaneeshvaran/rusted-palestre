@@ -3,7 +3,7 @@
 date : 2026-10-20
 auteur : dilan
 statut : proposée
-commits concernes : a renseigner apres relecture
+commits concernes : 142e28b (client, commande et tests)
 
 ## contexte
 
