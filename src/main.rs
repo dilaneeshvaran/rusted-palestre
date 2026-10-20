@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 
 use std::io::Read;
-use std::net::SocketAddr;
+use std::net::{SocketAddr, TcpListener};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::{fmt, fs, io};
@@ -26,7 +26,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// parse the address for the remote execution server
+    /// serve remote execution requests over blocking TCP connections
     Exec {
         #[arg(long, value_name = "ADDR")]
         listen: SocketAddr,
@@ -43,7 +43,14 @@ fn main() -> ExitCode {
 
     match cli.command {
         Command::Exec { listen } => {
-            println!("Parsed exec --listen {listen}. The server is not implemented yet.");
+            let result = TcpListener::bind(listen).and_then(|listener| {
+                println!("listening on {}", listener.local_addr()?);
+                palestre::net::serve(listener)
+            });
+            if let Err(error) = result {
+                eprintln!("exec: {error}");
+                return ExitCode::FAILURE;
+            }
         }
         Command::Run { file } => match run_file(&file) {
             Ok(result) => {
