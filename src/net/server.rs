@@ -45,6 +45,7 @@ struct Connection {
     machine: Machine,
     id: u64,
     payload: Vec<u8>,
+    callback_output: Vec<u8>,
 }
 
 pub fn serve(listener: TcpListener) -> io::Result<()> {
@@ -81,6 +82,7 @@ impl Connection {
             machine: Machine::new(),
             id,
             payload: Vec::with_capacity(CLIENT_PAYLOAD_MAX),
+            callback_output: Vec::with_capacity(128),
         })
     }
 
@@ -175,7 +177,7 @@ impl Connection {
             stream: &mut self.stream,
             state: &mut self.state,
             payload: &mut self.payload,
-            output: Vec::with_capacity(128),
+            output: &mut self.callback_output,
             error: None,
             unexpected_kind: None,
         };
@@ -228,7 +230,7 @@ struct RemoteEnvironment<'a> {
     stream: &'a mut TcpStream,
     state: &'a mut State,
     payload: &'a mut Vec<u8>,
-    output: Vec<u8>,
+    output: &'a mut Vec<u8>,
     error: Option<FrameError>,
     unexpected_kind: Option<u8>,
 }
@@ -242,9 +244,9 @@ impl RemoteEnvironment<'_> {
     ) -> Result<(), FrameError> {
         *self.state = State::Executing(Some(reply));
         self.output.clear();
-        serde_json::to_writer(&mut self.output, message)
+        serde_json::to_writer(&mut *self.output, message)
             .map_err(|error| FrameError::Io(io::Error::other(error)))?;
-        write_frame(self.stream, kind, &self.output, SERVER_PAYLOAD_MAX).map_err(FrameError::Io)?;
+        write_frame(self.stream, kind, self.output, SERVER_PAYLOAD_MAX).map_err(FrameError::Io)?;
         match read_frame(self.stream, self.payload, CLIENT_PAYLOAD_MAX)? {
             Some(received) => {
                 if !self.state.permits(received) {
@@ -362,5 +364,64 @@ mod tests {
         assert_eq!(output, b"{}");
         assert_eq!(output.as_ptr(), address);
         assert_eq!(output.capacity(), capacity);
+    }
+
+    #[test]
+    fn callback_exchanges_reuse_both_prepared_buffers() -> io::Result<()> {
+        let listener = TcpListener::bind("127.0.0.1:0")?;
+        let mut client = TcpStream::connect(listener.local_addr()?)?;
+        let (server, _) = listener.accept()?;
+        server.set_read_timeout(Some(std::time::Duration::from_secs(5)))?;
+        client.set_read_timeout(Some(std::time::Duration::from_secs(5)))?;
+        let worker = thread::spawn(move || {
+            let mut payload = Vec::new();
+            for _ in 0..2 {
+                for (kind, reply, body) in [
+                    (
+                        messages::SENSE,
+                        messages::SENSED,
+                        br#"{"\u0076alue":-9223372036854775808}"#.as_slice(),
+                    ),
+                    (messages::ACT, messages::ACTED, br#"{"ok":false}"#),
+                    (
+                        messages::RAND,
+                        messages::DREW,
+                        br#"{"value":9223372036854775807}"#,
+                    ),
+                ] {
+                    assert_eq!(
+                        read_frame(&mut client, &mut payload, SERVER_PAYLOAD_MAX).unwrap(),
+                        Some(kind)
+                    );
+                    let mut response = body.to_vec();
+                    response.resize(CLIENT_PAYLOAD_MAX, b' ');
+                    write_frame(&mut client, reply, &response, CLIENT_PAYLOAD_MAX).unwrap();
+                }
+            }
+        });
+        let mut connection = Connection::new(server)?;
+        let input_address = connection.payload.as_ptr();
+        let input_capacity = connection.payload.capacity();
+        let output_address = connection.callback_output.as_ptr();
+        let output_capacity = connection.callback_output.capacity();
+        for _ in 0..2 {
+            let mut environment = RemoteEnvironment {
+                stream: &mut connection.stream,
+                state: &mut connection.state,
+                payload: &mut connection.payload,
+                output: &mut connection.callback_output,
+                error: None,
+                unexpected_kind: None,
+            };
+            assert_eq!(environment.sense(13).unwrap(), i64::MIN);
+            assert!(!environment.act(ActionKind::Take, i64::MIN).unwrap());
+            assert_eq!(environment.rand().unwrap(), i64::MAX);
+            assert_eq!(environment.payload.as_ptr(), input_address);
+            assert_eq!(environment.payload.capacity(), input_capacity);
+            assert_eq!(environment.output.as_ptr(), output_address);
+            assert_eq!(environment.output.capacity(), output_capacity);
+        }
+        worker.join().unwrap();
+        Ok(())
     }
 }
