@@ -3,7 +3,7 @@
 date : 2026-10-21
 auteur : vincent
 statut : proposée
-commits concernes : ce commit de la branche vincent/local-match (arene, commande match et tests)
+commits concernes : 12dad07 sur main (arene, commande match et tests)
 
 ## contexte
 

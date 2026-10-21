@@ -1,0 +1,32 @@
+# journal des decisions
+
+une entree par decision : journal/D-NNN-titre.md, avec l'en-tete du sujet (identifiant, date, auteur, statut, commits concernes) puis ses cinq sections
+statuts possibles : proposée, adoptée, révisée, abandonnée
+
+## numerotation
+
+prendre le numero qui suit le plus grand present sur main au moment d'ouvrir la PR, dans le nom du fichier comme dans le titre
+si deux PR prennent le meme numero, la derniere a fusionner renumerote son entree avant la fusion
+une entree part dans la meme PR que le code qu'elle explique, ou avant lui ; une entree ecrite apres le code le dit dans son contexte
+
+## index
+
+| id    | decision                               | auteur  | statut   | carte          | commits de main (ajout, puis retouches)         |
+|-------|----------------------------------------|---------|----------|----------------|-------------------------------------------------|
+| D-001 | structure du projet                    | dilan   | proposée |                | adc1156, a461bb9                                |
+| D-002 | interfaces communes                    | dilan   | adoptée  |                | adc1156, a461bb9                                |
+| D-003 | coeur vm                               | dilan   | proposée |                | d700bd2, a461bb9                                |
+| D-004 | tour atomique                          | dilan   | proposée |                | 719445e, a461bb9                                |
+| D-005 | execution locale                       | dilan   | proposée |                | 719445e, a461bb9                                |
+| D-006 | sessions TCP                           | dilan   | proposée |                | b0743a5, a461bb9                                |
+| D-007 | callbacks reseau                       | dilan   | proposée |                | b0743a5, 286b2f2, a461bb9                       |
+| D-008 | client distant                         | dilan   | proposée | VIN-04         | df27bc4, a461bb9                                |
+| D-009 | agents de demonstration                | vincent | proposée | VIN-03         | e05374a                                         |
+| D-010 | sessions du client distant             | vincent | proposée | VIN-04         | f2d2834                                         |
+| D-011 | match local                            | vincent | proposée | demo et replay | 12dad07                                         |
+| D-012 | fuzzing du loader et du decodeur       | vincent | proposée | VIN-06         | 5d912cb                                         |
+| D-013 | fautes et validation du chargeur       | vincent | proposée | VIN-01, VIN-07 | ajoutee avec VIN-07 ; code : adc1156, 719445e   |
+| D-014 | arithmetique enveloppante et decalages | vincent | proposée | VIN-02, VIN-07 | ajoutee avec VIN-07 ; code : 719445e, 1d9589f   |
+
+les en-tetes de D-002 a D-008 citent cbfdae8, 2e54ec4, 40f3e86, c65e028 et 142e28b : ces commits viennent de branches reecrites avant fusion et n'existent pas sur main
+2e54ec4 reste seulement sur la branche dilan/vm-stack ; la derniere colonne donne les commits de main ou retrouver chaque entree, et dilan peut corriger ses en-tetes

@@ -3,7 +3,7 @@
 date : 2026-10-21
 auteur : vincent
 statut : proposée
-commits concernes : ce commit de la branche vincent/fuzz-loader-decoder (cibles, graines, test des graines et compte rendu)
+commits concernes : 5d912cb sur main (cibles, graines, test des graines et compte rendu)
 
 ## contexte
 
