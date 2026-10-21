@@ -235,6 +235,7 @@ fn help_and_version_succeed() -> io::Result<()> {
     assert!(help.contains("exec"));
     assert!(help.contains("run"));
     assert!(help.contains("client"));
+    assert!(help.contains("match"));
 
     let output = palestre(&["--version"])?;
     assert!(output.status.success());
@@ -257,12 +258,72 @@ fn invalid_arguments_are_rejected() -> io::Result<()> {
         &["client"],
         &["client", "127.0.0.1:9000"],
         &["client", "invalid", "program.pbc"],
+        &["match"],
+        &["match", "one.pbc"],
+        &["match", "one.pbc", "two.pbc", "three.pbc"],
     ];
 
     for args in cases {
         let output = palestre(args)?;
         assert_eq!(output.status.code(), Some(2), "arguments: {args:?}");
         assert!(!output.stderr.is_empty(), "arguments: {args:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn match_prints_the_setup_and_winner_and_replays_with_the_same_digest() -> io::Result<()> {
+    let root = env!("CARGO_MANIFEST_DIR");
+    let idler = format!("{root}/agents/idler.pbc");
+    let harvester = format!("{root}/agents/harvester.pbc");
+    let first = palestre(&["match", &idler, &harvester])?;
+    let second = palestre(&["match", &idler, &harvester])?;
+    assert!(
+        first.status.success(),
+        "{}",
+        String::from_utf8_lossy(&first.stderr)
+    );
+    assert_eq!(first.stdout, second.stdout);
+    // other path spellings only change the first line, which the digest leaves out
+    let relative = Command::new(env!("CARGO_BIN_EXE_palestre"))
+        .current_dir(root)
+        .args(["match", "agents/idler.pbc", "agents/harvester.pbc"])
+        .output()?;
+    let body = |output: &Output| {
+        String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .skip(1)
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(body(&first), body(&relative));
+    let stdout = String::from_utf8_lossy(&first.stdout);
+    for line in [
+        "setup: grid 7x5, energy 40, turns_max 500, gas_budget 1000, eat_rate 10, seed 1",
+        "end: turn 40, 1 agent(s) alive",
+        "agent 1: alive, at (2,3), energy 9, carried 14",
+        "winner: agent 1",
+        "transcript sha256: c0a465bfe4e2f8a05c338334391b0abf00f186334dad7b428bcab507abb8c7a8",
+    ] {
+        assert!(stdout.lines().any(|candidate| candidate == line), "{line}");
+    }
+    Ok(())
+}
+
+#[test]
+fn match_rejects_a_bad_program_before_printing_anything() -> io::Result<()> {
+    let bad = PbcFile::create("match bad header", b"not a program")?;
+    let good = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("agents/idler.pbc");
+    for files in [[&good, &bad.0], [&bad.0, &good]] {
+        let output = Command::new(env!("CARGO_BIN_EXE_palestre"))
+            .arg("match")
+            .args(files)
+            .output()?;
+        assert_eq!(output.status.code(), Some(1));
+        assert!(output.stdout.is_empty());
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains("BadHeader"));
+        assert!(stderr.contains(&bad.0.display().to_string()));
     }
     Ok(())
 }

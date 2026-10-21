@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::{fmt, fs, io};
 
+use palestre::arena::{self, MatchError, Setup, World};
 use palestre::env::{EnvironmentError, LocalEnvironment};
 use palestre::fault::Fault;
 use palestre::net::{execute_remote, ClientError};
@@ -13,6 +14,7 @@ use palestre::pbc::Program;
 use palestre::vm::{Machine, TurnResult, DEFAULT_GAS_BUDGET, MEMORY_SIZE};
 
 use clap::{Parser, Subcommand};
+use sha2::{Digest, Sha256};
 
 #[derive(Parser)]
 #[command(
@@ -43,6 +45,13 @@ enum Command {
         address: SocketAddr,
         #[arg(value_name = "FILE")]
         file: PathBuf,
+    },
+    /// play a local match between two programs on the fixed demonstration world
+    Match {
+        #[arg(value_name = "FIRST")]
+        first: PathBuf,
+        #[arg(value_name = "SECOND")]
+        second: PathBuf,
     },
 }
 
@@ -84,6 +93,29 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             }
         },
+        Command::Match { first, second } => {
+            let files = load_file(&first)
+                .map_err(|error| (&first, error))
+                .and_then(|a| {
+                    load_file(&second)
+                        .map(|b| [a, b])
+                        .map_err(|error| (&second, error))
+                });
+            let files = match files {
+                Ok(files) => files,
+                Err((path, error)) => {
+                    eprintln!("{}: {error}", path.display());
+                    return ExitCode::FAILURE;
+                }
+            };
+            match match_report(&first, &second, &files) {
+                Ok(report) => print!("{report}"),
+                Err(error) => {
+                    eprintln!("match: {error}");
+                    return ExitCode::FAILURE;
+                }
+            }
+        }
     }
     ExitCode::SUCCESS
 }
@@ -94,6 +126,7 @@ enum RunError {
     Load(Fault),
     Environment(EnvironmentError),
     Client(ClientError),
+    Match(MatchError),
 }
 
 impl fmt::Display for RunError {
@@ -103,6 +136,7 @@ impl fmt::Display for RunError {
             Self::Load(fault) => write!(formatter, "{fault}"),
             Self::Environment(error) => write!(formatter, "{error}"),
             Self::Client(error) => write!(formatter, "{error}"),
+            Self::Match(error) => write!(formatter, "{error}"),
         }
     }
 }
@@ -145,6 +179,37 @@ fn run_file(path: &Path) -> Result<TurnResult, RunError> {
             &mut LocalEnvironment::default(),
         )
         .map_err(RunError::Environment)
+}
+
+fn load_file(path: &Path) -> Result<(Vec<u8>, Program), RunError> {
+    let bytes = read_program(path)?;
+    let program = Program::load(&bytes).map_err(RunError::Load)?;
+    Ok((bytes, program))
+}
+
+fn match_report(
+    first: &Path,
+    second: &Path,
+    files: &[(Vec<u8>, Program); 2],
+) -> Result<String, RunError> {
+    let setup = Setup::demo();
+    let world = World::new(&setup).map_err(RunError::Match)?;
+    let report = arena::play(&setup, [&files[0].1, &files[1].1]).map_err(RunError::Match)?;
+    // the digest covers everything after the file names, which depend on the machine
+    let mut body = format!("{setup}{world}");
+    for (agent, (bytes, _)) in files.iter().enumerate() {
+        body.push_str(&format!(
+            "agent {agent}: sha256 {:x}\n",
+            Sha256::digest(bytes)
+        ));
+    }
+    body.push_str(&report.to_string());
+    let digest = Sha256::digest(body.as_bytes());
+    Ok(format!(
+        "match: {} vs {}\n{body}transcript sha256: {digest:x}\n",
+        first.display(),
+        second.display()
+    ))
 }
 
 fn print_report(result: &TurnResult) {
