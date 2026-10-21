@@ -67,6 +67,10 @@ fn unary_arithmetic_is_wrapping_and_not_differs_from_bnot() {
 fn shifts_cover_signed_values_and_every_count_boundary() {
     for (opcode, value, count, expected, cost) in [
         (0x27, -1, 0, -1, 3),
+        (0x28, -7, 0, -7, 6),
+        (0x28, 7, 0, 7, 6),
+        (0x2D, -7, 0, -7, 6),
+        (0x2D, 7, 0, 7, 6),
         (0x27, 1, 63, i64::MIN, 3),
         (0x28, -1, 1, i64::MAX, 6),
         (0x28, -1, 63, 1, 6),
