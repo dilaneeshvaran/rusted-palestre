@@ -5,6 +5,7 @@ statuts possibles : proposée, adoptée, révisée, abandonnée
 
 ## numerotation
 
+une entree par tache (carte), pas une par commit ; une tache livree en plusieurs PR complete son entree au lieu d'en ouvrir une autre (D-015)
 prendre le numero qui suit le plus grand present sur main au moment d'ouvrir la PR, dans le nom du fichier comme dans le titre
 si deux PR prennent le meme numero, la derniere a fusionner renumerote son entree avant la fusion
 une entree part dans la meme PR que le code qu'elle explique, ou avant lui ; une entree ecrite apres le code le dit dans son contexte
@@ -23,10 +24,11 @@ une entree part dans la meme PR que le code qu'elle explique, ou avant lui ; une
 | D-008 | client distant                         | dilan   | proposée | VIN-04         | df27bc4, a461bb9                                |
 | D-009 | agents de demonstration                | vincent | proposée | VIN-03         | e05374a                                         |
 | D-010 | sessions du client distant             | vincent | proposée | VIN-04         | f2d2834                                         |
-| D-011 | match local                            | vincent | proposée | demo et replay | 12dad07                                         |
+| D-011 | match local et scripts de demonstration | vincent | proposée | demo et replay | 12dad07, 91ea6b1 ; scripts consignes avec VIN-07 |
 | D-012 | fuzzing du loader et du decodeur       | vincent | proposée | VIN-06         | 5d912cb                                         |
 | D-013 | fautes et validation du chargeur       | vincent | proposée | VIN-01, VIN-07 | ajoutee avec VIN-07 ; code : adc1156, 719445e   |
 | D-014 | arithmetique enveloppante et decalages | vincent | proposée | VIN-02, VIN-07 | ajoutee avec VIN-07 ; code : 719445e, 1d9589f   |
+| D-015 | tenue du journal des decisions         | vincent | proposée | VIN-07         | ajoutee avec VIN-07                             |
 
 les en-tetes de D-002 a D-008 citent cbfdae8, 2e54ec4, 40f3e86, c65e028 et 142e28b : ces commits viennent de branches reecrites avant fusion et n'existent pas sur main
 2e54ec4 reste seulement sur la branche dilan/vm-stack ; la derniere colonne donne les commits de main ou retrouver chaque entree, et dilan peut corriger ses en-tetes
