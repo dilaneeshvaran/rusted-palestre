@@ -36,102 +36,138 @@ impl fmt::Display for ClientError {
 
 impl std::error::Error for ClientError {}
 
-/// executes one remote turn using the caller's environment for all callbacks
+/// executes one remote turn on a new session, using the caller's environment for all callbacks
 pub fn execute_remote(
-    mut stream: TcpStream,
+    stream: TcpStream,
     program: &[u8],
     memory: &[i64; MEMORY_SIZE],
     budget: u16,
     environment: &mut dyn Environment,
 ) -> Result<TurnResult, ClientError> {
-    stream.set_nodelay(true).map_err(ClientError::Io)?;
-    let mut payload = Vec::with_capacity(SERVER_PAYLOAD_MAX);
-    let mut output = Vec::with_capacity(128);
-    write_frame(
-        &mut stream,
-        messages::OPEN,
-        br#"{"proto":1,"client":"palestre-cli"}"#,
-        CLIENT_PAYLOAD_MAX,
-    )
-    .map_err(ClientError::Io)?;
-    receive_expected(&mut stream, &mut payload, messages::READY)?;
-    let ready: Ready = serde_json::from_slice(&payload).map_err(ClientError::Json)?;
-    if ready.proto != 1
-        || ready.spec != "PBC1"
-        || ready.spec_version.is_empty()
-        || ready.sessions_max == 0
-    {
-        return Err(ClientError::Protocol("invalid READY"));
-    }
-    write_frame(&mut stream, messages::SUBMIT, program, CLIENT_PAYLOAD_MAX)
+    RemoteSession::open(stream, program)?.exec(memory, budget, environment)
+}
+
+/// one connection whose submitted program can be executed several times (K.4)
+#[derive(Debug)]
+pub struct RemoteSession {
+    stream: TcpStream,
+    session: String,
+    payload: Vec<u8>,
+    output: Vec<u8>,
+}
+
+impl RemoteSession {
+    /// greets the server and submits the program once
+    pub fn open(mut stream: TcpStream, program: &[u8]) -> Result<Self, ClientError> {
+        stream.set_nodelay(true).map_err(ClientError::Io)?;
+        let mut payload = Vec::with_capacity(SERVER_PAYLOAD_MAX);
+        write_frame(
+            &mut stream,
+            messages::OPEN,
+            br#"{"proto":1,"client":"palestre-cli"}"#,
+            CLIENT_PAYLOAD_MAX,
+        )
         .map_err(ClientError::Io)?;
-    receive_expected(&mut stream, &mut payload, messages::SESSION)?;
-    let session: Session = serde_json::from_slice(&payload).map_err(ClientError::Json)?;
-    if !valid_session(&session.session)
-        || session.pbc_sha256 != format!("{:x}", Sha256::digest(program))
-        || !(1..=65535).contains(&session.code_len)
-    {
-        return Err(ClientError::Protocol("invalid SESSION"));
+        receive_expected(&mut stream, &mut payload, messages::READY)?;
+        let ready: Ready = serde_json::from_slice(&payload).map_err(ClientError::Json)?;
+        if ready.proto != 1
+            || ready.spec != "PBC1"
+            || ready.spec_version.is_empty()
+            || ready.sessions_max == 0
+        {
+            return Err(ClientError::Protocol("invalid READY"));
+        }
+        write_frame(&mut stream, messages::SUBMIT, program, CLIENT_PAYLOAD_MAX)
+            .map_err(ClientError::Io)?;
+        receive_expected(&mut stream, &mut payload, messages::SESSION)?;
+        let session: Session = serde_json::from_slice(&payload).map_err(ClientError::Json)?;
+        if !valid_session(&session.session)
+            || session.pbc_sha256 != format!("{:x}", Sha256::digest(program))
+            || !(1..=65535).contains(&session.code_len)
+        {
+            return Err(ClientError::Protocol("invalid SESSION"));
+        }
+        Ok(Self {
+            stream,
+            session: session.session,
+            payload,
+            output: Vec::with_capacity(128),
+        })
     }
-    let request =
-        serde_json::json!({"session": session.session, "mem": memory.as_slice(), "budget": budget});
-    send(&mut stream, &mut output, messages::EXEC, &request)?;
-    loop {
-        match receive(&mut stream, &mut payload)? {
-            messages::SENSE => {
-                let request: Sense = serde_json::from_slice(&payload).map_err(ClientError::Json)?;
-                match environment.sense(request.k) {
-                    Ok(value) => send(
-                        &mut stream,
-                        &mut output,
-                        messages::SENSED,
-                        &ValueReply { value },
-                    )?,
-                    Err(EnvironmentError::Fault(fault))
-                        if runtime_fault(fault.as_str().as_bytes()).is_some() =>
-                    {
-                        send(
-                            &mut stream,
-                            &mut output,
+
+    /// opaque identifier, sent back verbatim in every EXEC
+    pub fn id(&self) -> &str {
+        &self.session
+    }
+
+    /// executes the submitted program once more; the server keeps no memory between runs (K.9)
+    pub fn exec(
+        &mut self,
+        memory: &[i64; MEMORY_SIZE],
+        budget: u16,
+        environment: &mut dyn Environment,
+    ) -> Result<TurnResult, ClientError> {
+        let request = serde_json::json!({"session": self.session, "mem": memory.as_slice(), "budget": budget});
+        send(&mut self.stream, &mut self.output, messages::EXEC, &request)?;
+        loop {
+            match receive(&mut self.stream, &mut self.payload)? {
+                messages::SENSE => {
+                    let request: Sense =
+                        serde_json::from_slice(&self.payload).map_err(ClientError::Json)?;
+                    match environment.sense(request.k) {
+                        Ok(value) => send(
+                            &mut self.stream,
+                            &mut self.output,
                             messages::SENSED,
-                            &FaultReply {
-                                fault: fault.as_str(),
-                            },
-                        )?;
+                            &ValueReply { value },
+                        )?,
+                        Err(EnvironmentError::Fault(fault))
+                            if runtime_fault(fault.as_str().as_bytes()).is_some() =>
+                        {
+                            send(
+                                &mut self.stream,
+                                &mut self.output,
+                                messages::SENSED,
+                                &FaultReply {
+                                    fault: fault.as_str(),
+                                },
+                            )?;
+                        }
+                        Err(error) => return Err(ClientError::Environment(error)),
                     }
-                    Err(error) => return Err(ClientError::Environment(error)),
                 }
+                messages::ACT => {
+                    let request: Action =
+                        serde_json::from_slice(&self.payload).map_err(ClientError::Json)?;
+                    let kind = action_kind(&request.kind)?;
+                    let ok = environment
+                        .act(kind, request.arg)
+                        .map_err(ClientError::Environment)?;
+                    send(
+                        &mut self.stream,
+                        &mut self.output,
+                        messages::ACTED,
+                        &ActedReply { ok },
+                    )?;
+                }
+                messages::RAND => {
+                    let _: Rand =
+                        serde_json::from_slice(&self.payload).map_err(ClientError::Json)?;
+                    let value = environment.rand().map_err(ClientError::Environment)?;
+                    send(
+                        &mut self.stream,
+                        &mut self.output,
+                        messages::DREW,
+                        &ValueReply { value },
+                    )?;
+                }
+                messages::RESULT => {
+                    let result: ResultReply =
+                        serde_json::from_slice(&self.payload).map_err(ClientError::Json)?;
+                    return result.validate(budget);
+                }
+                _ => return Err(ClientError::Protocol("unexpected server message")),
             }
-            messages::ACT => {
-                let request: Action =
-                    serde_json::from_slice(&payload).map_err(ClientError::Json)?;
-                let kind = action_kind(&request.kind)?;
-                let ok = environment
-                    .act(kind, request.arg)
-                    .map_err(ClientError::Environment)?;
-                send(
-                    &mut stream,
-                    &mut output,
-                    messages::ACTED,
-                    &ActedReply { ok },
-                )?;
-            }
-            messages::RAND => {
-                let _: Rand = serde_json::from_slice(&payload).map_err(ClientError::Json)?;
-                let value = environment.rand().map_err(ClientError::Environment)?;
-                send(
-                    &mut stream,
-                    &mut output,
-                    messages::DREW,
-                    &ValueReply { value },
-                )?;
-            }
-            messages::RESULT => {
-                let result: ResultReply =
-                    serde_json::from_slice(&payload).map_err(ClientError::Json)?;
-                return result.validate(budget);
-            }
-            _ => return Err(ClientError::Protocol("unexpected server message")),
         }
     }
 }
