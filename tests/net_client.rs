@@ -7,7 +7,7 @@ use palestre::env::{ActionKind, Environment, EnvironmentError, LocalEnvironment}
 use palestre::fault::Fault;
 use palestre::net::frame::{read_frame, write_frame, CLIENT_PAYLOAD_MAX, SERVER_PAYLOAD_MAX};
 use palestre::net::messages::*;
-use palestre::net::{execute_remote, serve_connection, ClientError};
+use palestre::net::{execute_remote, serve_connection, ClientError, RemoteSession};
 use palestre::vm::{TurnResult, MEMORY_SIZE};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -133,7 +133,7 @@ fn send(stream: &mut TcpStream, kind: u8, message: Value) {
     .unwrap();
 }
 
-fn greeting(stream: &mut TcpStream) {
+fn greeting(stream: &mut TcpStream, session: &str) {
     receive(stream, OPEN);
     // the transport version is independent of the announced specification revision
     send(
@@ -145,44 +145,111 @@ fn greeting(stream: &mut TcpStream) {
     send(
         stream,
         SESSION,
-        json!({"session": "Ab_09-Z", "pbc_sha256": format!("{:x}", Sha256::digest(&program)), "code_len": program.len() - 12}),
+        json!({"session": session, "pbc_sha256": format!("{:x}", Sha256::digest(&program)), "code_len": program.len() - 12}),
     );
     let exec: Value = serde_json::from_slice(&receive(stream, EXEC)).unwrap();
-    assert_eq!(exec["session"], "Ab_09-Z");
+    assert_eq!(exec["session"], session);
     assert_eq!(exec["mem"], json!(vec![3; MEMORY_SIZE]));
     assert_eq!(exec["budget"], 1000);
 }
 
+fn empty_result() -> Value {
+    json!({"mem": vec![3; MEMORY_SIZE], "gas_used": 0, "fault": null, "act": null, "trace": []})
+}
+
 #[test]
 fn client_preserves_opaque_session_and_accepts_another_spec_revision() -> io::Result<()> {
+    // digits are not a number, and both length bounds of K.4 come back verbatim
+    let longest = "z".repeat(64);
+    for session in ["Ab_09-Z", "007", "-", longest.as_str()] {
+        let (client, mut server) = sockets()?;
+        let expected = session.to_string();
+        let worker = thread::spawn(move || {
+            greeting(&mut server, &expected);
+            send(&mut server, RESULT, empty_result());
+        });
+        let result = execute_remote(
+            client,
+            &pbc(&[0]),
+            &[3; MEMORY_SIZE],
+            1000,
+            &mut LocalEnvironment::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            result,
+            TurnResult {
+                mem: [3; MEMORY_SIZE],
+                gas_used: 0,
+                fault: None,
+                act: None,
+                trace: vec![]
+            }
+        );
+        worker.join().unwrap();
+    }
+    Ok(())
+}
+
+#[test]
+fn client_executes_one_session_again_without_resubmitting() -> io::Result<()> {
     let (client, mut server) = sockets()?;
     let worker = thread::spawn(move || {
-        greeting(&mut server);
-        send(
-            &mut server,
-            RESULT,
-            json!({"mem": vec![3; MEMORY_SIZE], "gas_used": 0, "fault": null, "act": null, "trace": []}),
+        greeting(&mut server, "Ab_09-Z");
+        send(&mut server, RESULT, empty_result());
+        // the next frame is another EXEC on the same session, with no new OPEN or SUBMIT
+        let exec: Value = serde_json::from_slice(&receive(&mut server, EXEC)).unwrap();
+        assert_eq!(exec["session"], "Ab_09-Z");
+        send(&mut server, RESULT, empty_result());
+        let mut payload = Vec::new();
+        assert_eq!(
+            read_frame(&mut server, &mut payload, CLIENT_PAYLOAD_MAX).unwrap(),
+            None
         );
     });
-    let result = execute_remote(
-        client,
-        &pbc(&[0]),
-        &[3; MEMORY_SIZE],
-        1000,
-        &mut LocalEnvironment::default(),
-    )
-    .unwrap();
-    assert_eq!(
-        result,
-        TurnResult {
-            mem: [3; MEMORY_SIZE],
-            gas_used: 0,
-            fault: None,
-            act: None,
-            trace: vec![]
-        }
-    );
+    let mut session = RemoteSession::open(client, &pbc(&[0])).unwrap();
+    assert_eq!(session.id(), "Ab_09-Z");
+    for _ in 0..2 {
+        let result = session
+            .exec(&[3; MEMORY_SIZE], 1000, &mut LocalEnvironment::default())
+            .unwrap();
+        assert_eq!(result.mem, [3; MEMORY_SIZE]);
+    }
+    drop(session);
     worker.join().unwrap();
+    Ok(())
+}
+
+#[test]
+fn real_client_reuses_a_session_with_memory_carried_by_the_caller() -> io::Result<()> {
+    let (client, server) = sockets()?;
+    let worker = thread::spawn(move || serve_connection(server));
+    // mem[0] += 1, traced, so each turn shows the memory the client sent
+    let program = pbc(&[
+        0x02, 0, 0, 0x30, 0x02, 0, 1, 0x10, 0x04, 0xF0, 0x02, 0, 0, 0x31, 0,
+    ]);
+    let mut session = RemoteSession::open(client, &program).unwrap();
+    let mut memory = [0; MEMORY_SIZE];
+    for expected in 1..=3 {
+        let result = session
+            .exec(&memory, 1000, &mut LocalEnvironment::default())
+            .unwrap();
+        assert_eq!(result.fault, None);
+        assert_eq!(result.trace, [expected]);
+        memory = result.mem;
+    }
+    // a turn fault ends the turn, not the session
+    let result = session
+        .exec(&memory, 1, &mut LocalEnvironment::default())
+        .unwrap();
+    assert_eq!(result.fault, Some(Fault::OutOfGas));
+    assert_eq!(result.mem, memory);
+    let result = session
+        .exec(&memory, 1000, &mut LocalEnvironment::default())
+        .unwrap();
+    assert_eq!(result.trace, [4]);
+    drop(session);
+    assert!(worker.join().unwrap().is_ok());
     Ok(())
 }
 
@@ -191,7 +258,7 @@ fn client_returns_no_report_after_disconnect_error_or_unexpected_message() -> io
     for response in [None, Some(OPEN), Some(ERROR)] {
         let (client, mut server) = sockets()?;
         let worker = thread::spawn(move || {
-            greeting(&mut server);
+            greeting(&mut server, "Ab_09-Z");
             if let Some(kind) = response {
                 send(
                     &mut server,
@@ -219,7 +286,7 @@ fn client_returns_no_report_after_disconnect_error_or_unexpected_message() -> io
 
 #[test]
 fn client_rejects_invalid_results() -> io::Result<()> {
-    let valid = json!({"mem": vec![3; MEMORY_SIZE], "gas_used": 0, "fault": null, "act": null, "trace": []});
+    let valid = empty_result();
     for (field, value) in [
         ("mem", json!(vec![0; 255])),
         ("gas_used", json!(1001)),
@@ -232,7 +299,7 @@ fn client_rejects_invalid_results() -> io::Result<()> {
         let mut message = valid.clone();
         message[field] = value;
         let worker = thread::spawn(move || {
-            greeting(&mut server);
+            greeting(&mut server, "Ab_09-Z");
             send(&mut server, RESULT, message);
         });
         assert!(execute_remote(
