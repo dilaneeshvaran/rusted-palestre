@@ -3,7 +3,7 @@
 date : 2026-10-21
 auteur : vincent
 statut : proposée
-commits concernes : ce commit de la branche vincent/client-repeated-exec (RemoteSession et tests)
+commits concernes : f2d2834 sur main (PR #12 : RemoteSession et tests)
 
 ## contexte
 

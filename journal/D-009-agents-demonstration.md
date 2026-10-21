@@ -3,7 +3,7 @@
 date : 2026-10-21
 auteur : vincent
 statut : proposée
-commits concernes : aa59ae2 (agents, listing et tests), puis verification statique des sauts et des ACT sur la meme branche
+commits concernes : e05374a sur main (PR #10 : agents, listing, tests et verification statique des sauts et des ACT)
 
 ## contexte
 
