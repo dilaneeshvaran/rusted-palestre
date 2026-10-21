@@ -297,13 +297,16 @@ fn match_prints_the_setup_and_winner_and_replays_with_the_same_digest() -> io::R
             .collect::<Vec<_>>()
     };
     assert_eq!(body(&first), body(&relative));
+    // the replay scripts read the same recorded digest
+    let recorded = fs::read_to_string(format!("{root}/agents/demo-match.sha256"))?;
+    let digest = format!("transcript sha256: {}", recorded.trim());
     let stdout = String::from_utf8_lossy(&first.stdout);
+    assert_eq!(stdout.lines().last(), Some(digest.as_str()));
     for line in [
         "setup: grid 7x5, energy 40, turns_max 500, gas_budget 1000, eat_rate 10, seed 1",
         "end: turn 40, 1 agent(s) alive",
         "agent 1: alive, at (2,3), energy 9, carried 14",
         "winner: agent 1",
-        "transcript sha256: c0a465bfe4e2f8a05c338334391b0abf00f186334dad7b428bcab507abb8c7a8",
     ] {
         assert!(stdout.lines().any(|candidate| candidate == line), "{line}");
     }
