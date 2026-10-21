@@ -15,6 +15,13 @@ l'execute dans un environnement scripte et lance palestre run sur chacun
 run repond energie 1, rien de porte et tous les voisins bloques
 les deux agents finissent donc le tour sans action, avec un gaz de 0 pour idler et 149 pour harvester
 
+## match de demonstration
+
+    cargo run --locked -- match agents/idler.pbc agents/harvester.pbc
+
+le monde de 7x5 est fixe (journal/D-011) : l'idler meurt au tour 40 et le harvester gagne avec 14 ressources portees et 9 d'energie
+la derniere ligne doit valoir transcript sha256: c0a465bfe4e2f8a05c338334391b0abf00f186334dad7b428bcab507abb8c7a8
+
 ## idler
 
     adr  octets    gaz  instruction
