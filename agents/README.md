@@ -1,7 +1,8 @@
 # agents de demonstration
 
 deux programmes .pbc pour le match de demonstration, charges tels quels par le loader de l'annexe A
-tests/agents.rs charge ces fichiers, les execute dans la vm et lance palestre run sur chacun
+tests/agents.rs charge ces fichiers avec le vrai loader, verifie par decodage les sauts et les ACT du harvester,
+l'execute dans un environnement scripte et lance palestre run sur chacun
 
 | fichier       | taille     | constantes | code      | role                              |
 |---------------|------------|------------|-----------|-----------------------------------|
@@ -111,6 +112,9 @@ un decalage de saut part de l'instruction suivante (B.4) : JNZ +11 en 6 vise 6 +
      96  43          1  JUMPDEST
      97  03          1  POP                      masque vide
      98  51          4  RET
+
+les cibles 20, 32, 54 et 96 portent un JUMPDEST en debut d'instruction, et aucun saut n'est calcule (ni JMPX ni CALLX)
+chaque ACT (17, 29, 93) est suivi d'un HALT : le tour s'arrete juste apres l'action, donc au plus un ACT par tour
 
 ### rappels et gaz
 

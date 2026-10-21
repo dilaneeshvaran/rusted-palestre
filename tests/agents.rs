@@ -1,6 +1,7 @@
 use std::fs;
 use std::process::Command;
 
+use palestre::decode::{decode, Instruction};
 use palestre::env::{ActionKind, Environment, EnvironmentError};
 use palestre::pbc::Program;
 use palestre::vm::{ActionRecord, Machine, TurnResult, DEFAULT_GAS_BUDGET, MEMORY_SIZE};
@@ -98,6 +99,47 @@ fn demo_files_pass_the_loader_with_their_expected_layout() {
     // each non-empty four-bit mask maps to its lowest set bit
     for (mask, lowest) in harvester.constants.iter().enumerate().skip(1) {
         assert_eq!(*lowest, i64::from(mask.trailing_zeros()));
+    }
+}
+
+#[test]
+fn harvester_jumps_hit_markers_and_every_act_ends_the_turn() {
+    let code = load(HARVESTER).code;
+    let mut starts = Vec::new();
+    let mut targets = Vec::new();
+    let mut acts = 0;
+    let mut pc = 0;
+    // the code holds no data, so a linear sweep meets every instruction
+    while pc < code.len() {
+        let (instruction, size) = decode(&code, pc).unwrap();
+        starts.push(pc);
+        let next = pc + size;
+        match instruction {
+            Instruction::Jmp(offset)
+            | Instruction::Jz(offset)
+            | Instruction::Jnz(offset)
+            | Instruction::Call(offset) => {
+                // relative to the next instruction (B.4)
+                targets.push(next as i64 + i64::from(offset));
+            }
+            Instruction::Jmpx | Instruction::Callx => panic!("computed jump at {pc}"),
+            Instruction::Act(_) => {
+                acts += 1;
+                // the turn stops right after the action, so a second ACT never runs
+                assert_eq!(code.get(next), Some(&0x00), "ACT at {pc}");
+            }
+            _ => {}
+        }
+        pc = next;
+    }
+    assert_eq!(acts, 3);
+    targets.sort_unstable();
+    targets.dedup();
+    assert_eq!(targets, [20, 32, 54, 96]);
+    for target in targets {
+        let target = usize::try_from(target).unwrap();
+        assert!(starts.contains(&target), "target {target}");
+        assert_eq!(code[target], 0x43, "target {target}");
     }
 }
 
@@ -236,7 +278,7 @@ fn harvester_remembers_its_heading_between_turns() {
 }
 
 #[test]
-fn harvester_never_faults_on_extreme_sensor_values() {
+fn harvester_never_faults_or_acts_twice_on_extreme_sensor_values() {
     let harvester = load(HARVESTER);
     let mut machine = Machine::new();
     let values = [i64::MIN, -1, 0, 1, i64::MAX];
@@ -258,6 +300,12 @@ fn harvester_never_faults_on_extreme_sensor_values() {
                                 .unwrap();
                             assert_eq!(result.fault, None);
                             assert!(result.gas_used <= 174);
+                            let acts = cell
+                                .callbacks
+                                .iter()
+                                .filter(|callback| matches!(callback, Callback::Act(..)))
+                                .count();
+                            assert!(acts <= 1);
                             if let Some(act) = result.act {
                                 let range = match act.kind {
                                     ActionKind::Move => 0..4,

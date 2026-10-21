@@ -3,7 +3,7 @@
 date : 2026-10-21
 auteur : vincent
 statut : proposée
-commits concernes : ce commit de la branche vincent/demo-agents (agents, listing et tests)
+commits concernes : aa59ae2 (agents, listing et tests), puis verification statique des sauts et des ACT sur la meme branche
 
 ## contexte
 
@@ -34,6 +34,8 @@ ce choix est implemente dans le perimetre de la carte VIN-03, sans validation co
 le seuil de 10 et le cap initial au nord sont arbitraires : l'arene n'existe pas encore pour les regler
 la table evite toute boucle : un tour coute au plus 174 de gaz, sous le budget usuel de 1000
 tests/agents.rs charge les fichiers versionnes : un changement de comportement ou de gaz doit mettre a jour les tests, et le listing a la main
+un test decode aussi le harvester avec le vrai decodeur : chaque saut vise un JUMPDEST en debut d'instruction et chaque ACT est suivi d'un HALT
+ce test a ete ajoute apres relecture de la checklist de la carte VIN-03, qui demandait une verification explicite des sauts et des ACT
 
 relecture et comprehension de vincent : a verifier
 
