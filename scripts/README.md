@@ -47,9 +47,44 @@ les deux rapports doivent etre identiques : gas_used: 149, fault: null, act: nul
 le serveur execute le programme et demande chaque SENSE au client, qui repond avec le meme environnement isole que run
 arreter le serveur avec Ctrl+C ; meme exemple en IPv6 avec [::1]:9000, ou un autre port libre des deux cotes
 
-## verification depuis un clone propre
+run et client acceptent aussi --repeat N et --transcript :
 
-    git clone https://github.com/dilaneeshvaran/rusted-palestre.git palestre-check
-    cd palestre-check
-    bash scripts/demo.sh
-    bash scripts/replay.sh
+    cargo run --locked -- client 127.0.0.1:9000 agents/harvester.pbc --repeat 3 --transcript
+    cargo run --locked -- run agents/harvester.pbc --repeat 3 --transcript
+
+--repeat joue N tours ; le client les envoie comme N EXEC sur la meme session, et chaque tour repart de la memoire du precedent
+--transcript ecrit chaque rappel avant le rapport du tour, par exemple callback SENSE 2 -> 1 ou callback ACT MOVE 0 -> false
+le client ecrit aussi session <identifiant> sur stderr : stdout reste comparable ligne a ligne avec run
+un tour en faute donne le code de sortie 1, apres l'affichage de tous les tours
+
+## interoperabilite avec les autres groupes
+
+notre client contre leur serveur : comparer la sortie distante a run, avec les memes options
+
+    cargo run --locked --quiet -- run agents/harvester.pbc --repeat 3 --transcript > target/local-harvester.txt
+    cargo run --locked --quiet -- client <IP:PORT> agents/harvester.pbc --repeat 3 --transcript > target/<groupe>-harvester.txt 2> target/<groupe>-harvester.err
+
+puis diff target/local-harvester.txt target/<groupe>-harvester.txt, ou Compare-Object sous PowerShell
+refaire avec agents/idler.pbc et les programmes de controle de la seance ; une sortie identique avec --repeat montre aussi les EXEC repetes
+.err donne l'identifiant de session recu : il doit revenir tel quel dans chaque EXEC, meme s'il n'est pas numerique
+
+leur client contre notre serveur : l'ouvrir sur le reseau de la salle, autoriser palestre dans le pare-feu, puis donner l'IP de la machine
+
+    cargo run --locked --release -- exec --listen 0.0.0.0:9000
+
+pour chaque ecart : garder les deux sorties et le .err, remplir la fiche de divergence de RELEASE.md,
+ecrire un test qui reproduit l'ecart, puis corriger le client, le chargeur ou l'arithmetique
+
+## materiel verifie pour alade
+
+a remettre a alade avant le 22 decembre : ce fichier, agents/README.md et le commit verifie
+derniere verification : 2026-10-22, branche vincent/client-interop sur main 51e796d, Windows 11, rustc 1.98.1
+
+| controle                                                        | resultat                                                  |
+|-----------------------------------------------------------------|-----------------------------------------------------------|
+| scripts/replay.ps1                                              | replay: ok, empreinte c0a465bf...c7a8                     |
+| client et run, idler, --repeat 3 --transcript, serveur local     | sorties identiques, session c1_s1, gas_used: 0            |
+| client et run, harvester, --repeat 3 --transcript, serveur local | sorties identiques, session c2_s1, gas_used: 149          |
+| cargo test --locked                                             | tous les tests passent, dont client contre notre serveur  |
+
+refaire ces controles depuis un clone propre de main peu avant la remise, puis noter ici la date et le commit

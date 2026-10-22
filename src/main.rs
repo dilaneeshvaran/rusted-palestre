@@ -7,13 +7,13 @@ use std::process::ExitCode;
 use std::{fmt, fs, io};
 
 use palestre::arena::{self, MatchError, Setup, World};
-use palestre::env::{EnvironmentError, LocalEnvironment};
+use palestre::env::{ActionKind, Environment, EnvironmentError, LocalEnvironment};
 use palestre::fault::Fault;
-use palestre::net::{execute_remote, ClientError};
+use palestre::net::{ClientError, RemoteSession};
 use palestre::pbc::Program;
 use palestre::vm::{Machine, TurnResult, DEFAULT_GAS_BUDGET, MEMORY_SIZE};
 
-use clap::{Parser, Subcommand};
+use clap::{Args, Parser, Subcommand};
 use sha2::{Digest, Sha256};
 
 #[derive(Parser)]
@@ -34,17 +34,21 @@ enum Command {
         #[arg(long, value_name = "ADDR")]
         listen: SocketAddr,
     },
-    /// run one turn in an isolated one cell world with no resources and seed 1
+    /// run turns in an isolated one cell world with no resources and seed 1
     Run {
         #[arg(value_name = "FILE")]
         file: PathBuf,
+        #[command(flatten)]
+        options: TurnOptions,
     },
-    /// run one remote turn with the same isolated environment as run
+    /// run the same turns on a remote server, answering its callbacks like run
     Client {
         #[arg(value_name = "ADDR")]
         address: SocketAddr,
         #[arg(value_name = "FILE")]
         file: PathBuf,
+        #[command(flatten)]
+        options: TurnOptions,
     },
     /// play a local match between two programs on the fixed demonstration world
     Match {
@@ -69,10 +73,9 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             }
         }
-        Command::Run { file } => match run_file(&file) {
-            Ok(result) => {
-                print_report(&result);
-                if result.fault.is_some() {
+        Command::Run { file, options } => match run_file(&file, &options) {
+            Ok(faulted) => {
+                if faulted {
                     return ExitCode::FAILURE;
                 }
             }
@@ -81,10 +84,13 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             }
         },
-        Command::Client { address, file } => match run_remote_file(address, &file) {
-            Ok(result) => {
-                print_report(&result);
-                if result.fault.is_some() {
+        Command::Client {
+            address,
+            file,
+            options,
+        } => match run_remote_file(address, &file, &options) {
+            Ok(faulted) => {
+                if faulted {
                     return ExitCode::FAILURE;
                 }
             }
@@ -155,30 +161,119 @@ fn read_program(path: &Path) -> Result<Vec<u8>, RunError> {
     Ok(bytes)
 }
 
-fn run_remote_file(address: SocketAddr, path: &Path) -> Result<TurnResult, RunError> {
-    let bytes = read_program(path)?;
-    let stream = TcpStream::connect(address).map_err(RunError::Io)?;
-    execute_remote(
-        stream,
-        &bytes,
-        &[0; MEMORY_SIZE],
-        DEFAULT_GAS_BUDGET,
-        &mut LocalEnvironment::default(),
-    )
-    .map_err(RunError::Client)
+/// options shared by run and client, so a local and a remote output compare line for line
+#[derive(Args)]
+struct TurnOptions {
+    /// run this many turns, each one starting from the memory left by the previous one
+    #[arg(
+        long,
+        value_name = "N",
+        default_value_t = 1,
+        value_parser = clap::value_parser!(u16).range(1..)
+    )]
+    repeat: u16,
+    /// print every SENSE, ACT and RAND callback with its answer, in order
+    #[arg(long)]
+    transcript: bool,
 }
 
-fn run_file(path: &Path) -> Result<TurnResult, RunError> {
+/// answers like the wrapped environment and keeps one line per callback
+struct Recorder<'a> {
+    inner: &'a mut dyn Environment,
+    lines: Vec<String>,
+}
+
+impl Environment for Recorder<'_> {
+    fn sense(&mut self, sensor: u8) -> Result<i64, EnvironmentError> {
+        let answer = self.inner.sense(sensor);
+        self.lines
+            .push(format!("callback SENSE {sensor} -> {}", describe(&answer)));
+        answer
+    }
+
+    fn act(&mut self, kind: ActionKind, arg: i64) -> Result<bool, EnvironmentError> {
+        let answer = self.inner.act(kind, arg);
+        self.lines.push(format!(
+            "callback ACT {} {arg} -> {}",
+            kind.as_str(),
+            describe(&answer)
+        ));
+        answer
+    }
+
+    fn rand(&mut self) -> Result<i64, EnvironmentError> {
+        let answer = self.inner.rand();
+        self.lines
+            .push(format!("callback RAND -> {}", describe(&answer)));
+        answer
+    }
+}
+
+fn describe<T: fmt::Display>(answer: &Result<T, EnvironmentError>) -> String {
+    match answer {
+        Ok(value) => value.to_string(),
+        Err(error) => format!("error {error}"),
+    }
+}
+
+/// prints each turn as soon as it ends and reports whether one of them faulted
+fn run_turns(
+    options: &TurnOptions,
+    mut turn: impl FnMut(&[i64; MEMORY_SIZE], &mut dyn Environment) -> Result<TurnResult, RunError>,
+) -> Result<bool, RunError> {
+    let mut environment = LocalEnvironment::default();
+    let mut memory = [0; MEMORY_SIZE];
+    let mut faulted = false;
+    for number in 1..=options.repeat {
+        let mut recorder = Recorder {
+            inner: &mut environment,
+            lines: Vec::new(),
+        };
+        let result = turn(&memory, &mut recorder)?;
+        if options.repeat > 1 {
+            println!("turn {number}/{}", options.repeat);
+        }
+        if options.transcript {
+            for line in &recorder.lines {
+                println!("{line}");
+            }
+        }
+        print_report(&result);
+        faulted |= result.fault.is_some();
+        memory = result.mem;
+    }
+    Ok(faulted)
+}
+
+fn run_remote_file(
+    address: SocketAddr,
+    path: &Path,
+    options: &TurnOptions,
+) -> Result<bool, RunError> {
+    let bytes = read_program(path)?;
+    let stream = TcpStream::connect(address).map_err(RunError::Io)?;
+    let mut session = RemoteSession::open(stream, &bytes).map_err(RunError::Client)?;
+    if options.transcript {
+        // stderr keeps stdout identical to run, which has no session
+        eprintln!("session {}", session.id());
+    }
+    run_turns(options, |memory, environment| {
+        session
+            .exec(memory, DEFAULT_GAS_BUDGET, environment)
+            .map_err(RunError::Client)
+    })
+}
+
+fn run_file(path: &Path, options: &TurnOptions) -> Result<bool, RunError> {
     let bytes = read_program(path)?;
     let program = Program::load(&bytes).map_err(RunError::Load)?;
-    Machine::new()
-        .run_turn(
-            &program,
-            &mut [0; MEMORY_SIZE],
-            DEFAULT_GAS_BUDGET,
-            &mut LocalEnvironment::default(),
-        )
-        .map_err(RunError::Environment)
+    let mut machine = Machine::new();
+    run_turns(options, |memory, environment| {
+        let mut memory = *memory;
+        machine
+            .run_turn(&program, &mut memory, DEFAULT_GAS_BUDGET, environment)
+            .map_err(RunError::Environment)
+    })
 }
 
 fn load_file(path: &Path) -> Result<(Vec<u8>, Program), RunError> {
