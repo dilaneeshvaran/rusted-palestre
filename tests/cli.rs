@@ -261,6 +261,8 @@ fn invalid_arguments_are_rejected() -> io::Result<()> {
         &["match"],
         &["match", "one.pbc"],
         &["match", "one.pbc", "two.pbc", "three.pbc"],
+        &["run", "one.pbc", "--repeat", "0"],
+        &["client", "127.0.0.1:9000", "one.pbc", "--repeat", "x"],
     ];
 
     for args in cases {
@@ -327,6 +329,80 @@ fn match_rejects_a_bad_program_before_printing_anything() -> io::Result<()> {
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(stderr.contains("BadHeader"));
         assert!(stderr.contains(&bad.0.display().to_string()));
+    }
+    Ok(())
+}
+
+#[test]
+fn client_repeats_executions_and_records_the_same_transcript_as_run() -> io::Result<()> {
+    let child = Command::new(env!("CARGO_BIN_EXE_palestre"))
+        .args(["exec", "--listen", "127.0.0.1:0"])
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let mut server = ServerProcess(child);
+    let mut line = String::new();
+    BufReader::new(server.0.stdout.take().unwrap()).read_line(&mut line)?;
+    let bound = line
+        .trim()
+        .strip_prefix("listening on ")
+        .unwrap()
+        .to_owned();
+    // every callback kind, then a counter kept in mem[0] from one execution to the next
+    let callbacks = PbcFile::create(
+        "interop callbacks",
+        &pbc(&[
+            0x60, 2, 0xF0, 0x70, 0xF0, 0x02, 0, 0, 0x61, 0, 0xF0, 0x70, 0xF0, 0,
+        ]),
+    )?;
+    let counter = PbcFile::create(
+        "interop counter",
+        &pbc(&[
+            0x02, 0, 0, 0x30, 0x02, 0, 1, 0x10, 0x04, 0xF0, 0x02, 0, 0, 0x31, 0,
+        ]),
+    )?;
+    for (file, expected) in [
+        (
+            &callbacks,
+            [
+                "callback SENSE 2 -> 1",
+                "callback RAND -> 6364136223846793006",
+                "callback ACT MOVE 0 -> false",
+            ],
+        ),
+        (&counter, ["turn 1/3", "trace: [2]", "trace: [3]"]),
+    ] {
+        let local = Command::new(env!("CARGO_BIN_EXE_palestre"))
+            .arg("run")
+            .arg(&file.0)
+            .args(["--repeat", "3", "--transcript"])
+            .output()?;
+        let remote = Command::new(env!("CARGO_BIN_EXE_palestre"))
+            .args(["client", &bound])
+            .arg(&file.0)
+            .args(["--repeat", "3", "--transcript"])
+            .output()?;
+        assert!(
+            remote.status.success(),
+            "{}",
+            String::from_utf8_lossy(&remote.stderr)
+        );
+        assert_eq!(remote.status.code(), local.status.code());
+        assert_eq!(remote.stdout, local.stdout);
+        let stdout = String::from_utf8_lossy(&local.stdout);
+        assert!(stdout.lines().any(|line| line == "turn 3/3"));
+        for expected in expected {
+            assert!(stdout.lines().any(|line| line == expected), "{expected}");
+        }
+        // the session goes to stderr and our server never uses a number for it
+        let stderr = String::from_utf8_lossy(&remote.stderr);
+        let session = stderr
+            .lines()
+            .find_map(|line| line.strip_prefix("session "))
+            .unwrap();
+        assert!(
+            !session.bytes().all(|byte| byte.is_ascii_digit()),
+            "{session}"
+        );
     }
     Ok(())
 }
