@@ -44,6 +44,9 @@ pub enum Instruction {
     Gas,
     Trace,
 }
+
+/// Returns the instruction and its size in bytes, starting at pc.
+/// Operand values are checked during execution, after gas is charged.
 pub fn decode(code: &[u8], pc: usize) -> Result<(Instruction, usize), Fault> {
     let opcode = *code.get(pc).ok_or(Fault::PcOutOfRange)?;
     if matches!(opcode, 0x01 | 0x02 | 0x40 | 0x41 | 0x42 | 0x50) {
@@ -106,4 +109,43 @@ pub fn decode(code: &[u8], pc: usize) -> Result<(Instruction, usize), Fault> {
         _ => return Err(Fault::BadOpcode),
     };
     Ok((instruction, 1))
+}
+
+/// Gas charged for one instruction, as specified in B.3.
+pub fn gas_cost(instruction: Instruction) -> u16 {
+    match instruction {
+        Instruction::Halt => 0,
+        Instruction::Pushc(_)
+        | Instruction::Pushi(_)
+        | Instruction::Pop
+        | Instruction::Dup
+        | Instruction::Swap
+        | Instruction::Over
+        | Instruction::Rot
+        | Instruction::Trace
+        | Instruction::Jumpdest => 1,
+        Instruction::Pushcx
+        | Instruction::Gas
+        | Instruction::Add
+        | Instruction::Sub
+        | Instruction::Mul
+        | Instruction::Neg
+        | Instruction::Eq
+        | Instruction::Lt
+        | Instruction::Gt
+        | Instruction::Not
+        | Instruction::And
+        | Instruction::Or
+        | Instruction::Bnot
+        | Instruction::Jmp(_)
+        | Instruction::Jz(_)
+        | Instruction::Jnz(_) => 2,
+        Instruction::Shl | Instruction::Jmpx => 3,
+        Instruction::Xor | Instruction::Load | Instruction::Ret => 4,
+        Instruction::Store | Instruction::Rand => 5,
+        Instruction::Shr | Instruction::Sar | Instruction::Call(_) => 6,
+        Instruction::Div | Instruction::Mod | Instruction::Callx => 7,
+        Instruction::Sense(_) => 8,
+        Instruction::Act(_) => 12,
+    }
 }
