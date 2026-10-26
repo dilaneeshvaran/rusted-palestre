@@ -334,6 +334,34 @@ fn match_rejects_a_bad_program_before_printing_anything() -> io::Result<()> {
 }
 
 #[test]
+fn match_rolls_back_a_faulting_agent_until_both_die_in_a_draw() -> io::Result<()> {
+    // MOVE south, TRACE its outcome, then POP an empty stack, against the idler
+    let faulting = PbcFile::create("match fault", &pbc(&[0x02, 0, 2, 0x61, 0, 0xF0, 0x03]))?;
+    let idler = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("agents/idler.pbc");
+    let output = Command::new(env!("CARGO_BIN_EXE_palestre"))
+        .arg("match")
+        .args([&faulting.0, &idler])
+        .output()?;
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    // the move is reported but undone: agent 0 stays on (0,0) and only loses the turn energy
+    for line in [
+        "turn 1, agent 0: gas 15, fault StackUnderflow, act MOVE arg=2 ok=true, trace [1], at (0,0), energy 39, carried 0",
+        "turn 40, agent 0: gas 15, fault StackUnderflow, act MOVE arg=2 ok=true, trace [1], at (0,0), energy 0, carried 0, dead",
+        "turn 40, agent 1: gas 0, fault null, act null, trace [], at (6,4), energy 0, carried 0, dead",
+        "end: turn 40, 0 agent(s) alive",
+        "winner: null (draw)",
+    ] {
+        assert!(stdout.lines().any(|candidate| candidate == line), "{line}");
+    }
+    Ok(())
+}
+
+#[test]
 fn client_repeats_executions_and_records_the_same_transcript_as_run() -> io::Result<()> {
     let child = Command::new(env!("CARGO_BIN_EXE_palestre"))
         .args(["exec", "--listen", "127.0.0.1:0"])

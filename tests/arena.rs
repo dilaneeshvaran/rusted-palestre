@@ -232,6 +232,19 @@ fn rand_draws_one_seeded_stream_in_turn_order() {
 }
 
 #[test]
+fn a_fault_does_not_rewind_the_rand_stream() {
+    // agent 0 draws, traces, then POPs an empty stack: agent 1 still gets the next value
+    let report = run(
+        &setup([(1, 1), (0, 2)], 20, 1),
+        &[0x70, 0xF0, 0x03],
+        &[0x70, 0xF0, 0x00],
+    );
+    assert_eq!(report.turns[0].result.fault, Some(Fault::StackUnderflow));
+    assert_eq!(report.turns[0].result.trace, [6364136223846793006]);
+    assert_eq!(report.turns[1].result.trace, [-4561710125552423657]);
+}
+
+#[test]
 fn invalid_setups_are_rejected_before_any_turn() {
     let valid = setup([(1, 1), (0, 2)], 20, 1);
     let changes: [fn(&mut Setup); 10] = [

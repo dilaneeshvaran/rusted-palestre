@@ -33,6 +33,7 @@ une entree part dans la meme PR que le code qu'elle explique, ou avant lui ; une
 | D-017 | environnement et reponses scriptees    | alade   | proposée | ALA-01         | ajoutee avec ALA-01 ; code : adc1156, 719445e   |
 | D-018 | monde et capteurs                      | alade   | proposée | ALA-02         | ajoutee avec ALA-02 ; code : 12dad07            |
 | D-019 | actions de l'arene                     | alade   | proposée | ALA-03         | ajoutee avec ALA-03 ; code : 12dad07            |
+| D-020 | tours du match, annulation et vainqueur | alade   | proposée | ALA-04         | ajoutee avec ALA-04 ; code : 12dad07            |
 
 les en-tetes de D-002 a D-008 citent cbfdae8, 2e54ec4, 40f3e86, c65e028 et 142e28b : ces commits viennent de branches reecrites avant fusion et n'existent pas sur main
 2e54ec4 reste seulement sur la branche dilan/vm-stack ; la derniere colonne donne les commits de main ou retrouver chaque entree, et dilan peut corriger ses en-tetes

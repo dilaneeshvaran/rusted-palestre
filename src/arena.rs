@@ -286,6 +286,16 @@ impl World {
             self.resources[cell] = self.resources[cell].saturating_add(carried);
         }
     }
+
+    /// tie-break of E.5 on (carried, energy), dead agents included; None is a draw
+    fn winner(&self) -> Option<usize> {
+        let [first, second] = self.agents.map(|agent| (agent.carried, agent.energy));
+        match first.cmp(&second) {
+            Ordering::Greater => Some(0),
+            Ordering::Less => Some(1),
+            Ordering::Equal => None,
+        }
+    }
 }
 
 /// grid with walls `#`, resources `1`-`9` (`+` above), living agents `A` and `B`, empty cells `.`
@@ -436,37 +446,50 @@ impl fmt::Display for MatchReport {
     }
 }
 
-/// plays turns 1, 2, ... until turns_max or until at most one agent is alive (E.2, E.5)
+/// plays a match between two programs, each agent turn run by the local vm
 pub fn play(setup: &Setup, programs: [&Program; 2]) -> Result<MatchReport, MatchError> {
-    let mut world = World::new(setup)?;
     let mut memories = [[0; MEMORY_SIZE]; 2];
     let mut machine = Machine::new();
+    play_with(setup, |agent, environment| {
+        machine.run_turn(
+            programs[agent],
+            &mut memories[agent],
+            setup.gas_budget,
+            environment,
+        )
+    })
+}
+
+/// plays turns 1, 2, ... until turns_max or until at most one agent is alive (E.2, E.5)
+/// run_turn plays one agent turn: the vm in play, a script in the tests
+fn play_with(
+    setup: &Setup,
+    mut run_turn: impl FnMut(usize, &mut dyn Environment) -> Result<TurnResult, EnvironmentError>,
+) -> Result<MatchReport, MatchError> {
+    let mut world = World::new(setup)?;
     let mut random = setup.seed;
     let mut turns = Vec::new();
     let mut number = 0;
     // the end test only runs between turns, so a started turn is played by every living agent
     while number < setup.turns_max && world.living() > 1 {
         number += 1;
-        for (agent, program) in programs.into_iter().enumerate() {
+        for agent in 0..2 {
             if !world.agents[agent].alive {
                 continue;
             }
             let snapshot = world.clone();
-            let result = machine
-                .run_turn(
-                    program,
-                    &mut memories[agent],
-                    setup.gas_budget,
-                    &mut Turn {
-                        world: &mut world,
-                        agent,
-                        number,
-                        setup,
-                        random: &mut random,
-                    },
-                )
-                .map_err(MatchError::Environment)?;
-            // the vm restores the memory, the arena restores the world (E.2 step 4)
+            let result = run_turn(
+                agent,
+                &mut Turn {
+                    world: &mut world,
+                    agent,
+                    number,
+                    setup,
+                    random: &mut random,
+                },
+            )
+            .map_err(MatchError::Environment)?;
+            // the runner restores the memory, the arena restores the world (E.2 step 4)
             if result.fault.is_some() {
                 world = snapshot;
             }
@@ -479,12 +502,7 @@ pub fn play(setup: &Setup, programs: [&Program; 2]) -> Result<MatchReport, Match
             });
         }
     }
-    let [first, second] = world.agents.map(|agent| (agent.carried, agent.energy));
-    let winner = match first.cmp(&second) {
-        Ordering::Greater => Some(0),
-        Ordering::Less => Some(1),
-        Ordering::Equal => None,
-    };
+    let winner = world.winner();
     Ok(MatchReport {
         turns,
         last_turn: number,
@@ -496,6 +514,7 @@ pub fn play(setup: &Setup, programs: [&Program; 2]) -> Result<MatchReport, Match
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::vm::ActionRecord;
 
     /// a grid without walls or resources, the rest as in the demo
     fn plain(width: i64, height: i64, starts: [(i64, i64); 2]) -> Setup {
@@ -512,6 +531,40 @@ mod tests {
     /// answer on turn 1 of 500
     fn sense(world: &World, agent: usize, sensor: u8) -> Result<i64, Fault> {
         world.sense(agent, sensor, 1, 500)
+    }
+
+    /// agent expected, action sent to the world, then the fault that ends the turn
+    type Scripted = (usize, Option<(ActionKind, i64)>, Option<Fault>);
+
+    /// a match whose turns follow the script instead of the vm; each turn traces SENSE 5
+    /// and SENSE 6, and the whole script has to be played
+    fn scripted(setup: &Setup, script: &[Scripted]) -> MatchReport {
+        let mut script = script.iter();
+        let report = play_with(setup, |agent, environment| {
+            let Some(&(expected, action, fault)) = script.next() else {
+                panic!("unexpected turn for agent {agent}, the script is over");
+            };
+            assert_eq!(agent, expected);
+            let trace = vec![environment.sense(5)?, environment.sense(6)?];
+            let act = match action {
+                Some((kind, arg)) => Some(ActionRecord {
+                    kind,
+                    arg,
+                    ok: environment.act(kind, arg)?,
+                }),
+                None => None,
+            };
+            Ok(TurnResult {
+                mem: [0; MEMORY_SIZE],
+                gas_used: 0,
+                fault,
+                act,
+                trace,
+            })
+        })
+        .unwrap();
+        assert_eq!(script.len(), 0, "scripted turns never played");
+        report
     }
 
     #[test]
@@ -845,5 +898,150 @@ mod tests {
         assert!(matches!(turn.act(ActionKind::Move, 4), Ok(false)));
         assert!(matches!(turn.act(ActionKind::Eat, 2), Ok(true)));
         assert_eq!((world.agents[0].carried, world.agents[0].energy), (0, 46));
+    }
+
+    #[test]
+    fn turns_start_at_one_and_follow_identifier_order_until_turns_max() {
+        let setup = Setup {
+            turns_max: 3,
+            ..plain(2, 1, [(0, 0), (1, 0)])
+        };
+        let report = scripted(&setup, &[(0, None, None), (1, None, None)].repeat(3));
+        assert_eq!(report.last_turn, 3);
+        // turn number and identifier as the world gave them to each turn
+        let seen: Vec<_> = report
+            .turns
+            .iter()
+            .map(|turn| turn.result.trace.clone())
+            .collect();
+        assert_eq!(seen, [[1, 0], [1, 1], [2, 0], [2, 1], [3, 0], [3, 1]]);
+        for turn in &report.turns {
+            assert_eq!(turn.result.trace, [turn.number, turn.agent as i64]);
+        }
+    }
+
+    #[test]
+    fn the_round_of_a_death_is_played_to_the_end_and_is_the_last_one() {
+        // energy 2: a move and the turn decrement kill the mover in round 1 of 500
+        let setup = Setup {
+            energy: 2,
+            ..plain(3, 1, [(0, 0), (2, 0)])
+        };
+        for (script, survivor) in [
+            ([(0, Some((ActionKind::Move, 1)), None), (1, None, None)], 1),
+            ([(0, None, None), (1, Some((ActionKind::Move, 3)), None)], 0),
+        ] {
+            let report = scripted(&setup, &script);
+            assert_eq!(report.last_turn, 1);
+            assert!(report.world.agents[survivor].alive);
+            assert!(!report.world.agents[1 - survivor].alive);
+        }
+    }
+
+    #[test]
+    fn a_fault_leaves_the_world_as_an_idle_turn_would_but_keeps_the_attempted_action() {
+        // 7 resources under each agent and a free cell between them; both take on every turn,
+        // except one agent which acts in round 2 and then faults
+        let setup = Setup {
+            resources: vec![((0, 0), 7), ((2, 0), 7)],
+            turns_max: 2,
+            ..plain(3, 1, [(0, 0), (2, 0)])
+        };
+        let take = Some((ActionKind::Take, 0));
+        // agent 0 moves east and agent 1 moves west, onto the free cell
+        for (faulty, towards_middle) in [(0, 1), (1, 3)] {
+            for (kind, arg) in [
+                (ActionKind::Move, towards_middle),
+                (ActionKind::Take, 0),
+                (ActionKind::Drop, 3),
+                (ActionKind::Eat, 3),
+            ] {
+                let mut idle = [
+                    (0, take, None),
+                    (1, take, None),
+                    (0, take, None),
+                    (1, take, None),
+                ];
+                idle[2 + faulty] = (faulty, None, None);
+                let mut faulting = idle;
+                faulting[2 + faulty] = (faulty, Some((kind, arg)), Some(Fault::StackUnderflow));
+                let report = scripted(&setup, &faulting);
+                assert_eq!(
+                    report.world,
+                    scripted(&setup, &idle).world,
+                    "{faulty} {kind:?}"
+                );
+                assert_eq!(
+                    report.turns[2 + faulty].result.act,
+                    Some(ActionRecord {
+                        kind,
+                        arg,
+                        ok: true
+                    })
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn death_drops_the_load_on_the_cell_where_the_turn_ends_even_after_a_fault() {
+        // agent 0 takes 5 of 7 in round 1, then moves east on its last energy in round 2
+        let setup = Setup {
+            energy: 2,
+            resources: vec![((0, 0), 7)],
+            ..plain(3, 1, [(0, 0), (2, 0)])
+        };
+        // the move stands and agent 0 dies on (1,0), or a fault undoes it and it dies on (0,0)
+        for (fault, x, energy, resources) in [
+            (None, 1, -1, [2, 5, 0]),
+            (Some(Fault::StackUnderflow), 0, 0, [7, 0, 0]),
+        ] {
+            let report = scripted(
+                &setup,
+                &[
+                    (0, Some((ActionKind::Take, 0)), None),
+                    (1, None, None),
+                    (0, Some((ActionKind::Move, 1)), fault),
+                    (1, None, None),
+                ],
+            );
+            assert_eq!(
+                report.world.agents[0],
+                Agent {
+                    x,
+                    y: 0,
+                    energy,
+                    carried: 0,
+                    alive: false
+                }
+            );
+            assert_eq!(report.world.resources, resources);
+        }
+    }
+
+    #[test]
+    fn carried_then_energy_decide_the_winner_and_swapping_the_agents_swaps_it() {
+        let mut world = World::new(&plain(2, 1, [(0, 0), (1, 0)])).unwrap();
+        // (carried, energy) of agents 0 and 1, then the winner
+        for (first, second, winner) in [
+            ((5, 1), (4, 1000), Some(0)),
+            ((3, 10), (3, 11), Some(1)),
+            ((3, 10), (3, 10), None),
+            // energies of two dead agents, the second one died after a move
+            ((0, 0), (0, -1), Some(0)),
+            ((i64::MAX, i64::MIN), (i64::MAX - 1, i64::MAX), Some(0)),
+            ((0, i64::MIN), (0, i64::MIN), None),
+        ] {
+            // the identifier never decides: swapped agents give the swapped winner
+            for (pair, expected) in [
+                ([first, second], winner),
+                ([second, first], winner.map(|id| 1 - id)),
+            ] {
+                for (agent, (carried, energy)) in world.agents.iter_mut().zip(pair) {
+                    (agent.carried, agent.energy) = (carried, energy);
+                }
+                assert_eq!(world.winner(), expected, "{pair:?}");
+            }
+        }
     }
 }
