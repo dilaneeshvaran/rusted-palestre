@@ -30,6 +30,7 @@ une entree part dans la meme PR que le code qu'elle explique, ou avant lui ; une
 | D-014 | arithmetique enveloppante et decalages | vincent | proposée | VIN-02, VIN-07 | 50d306f ; code : 719445e, 1d9589f               |
 | D-015 | tenue du journal des decisions         | vincent | proposée | VIN-07         | 51e796d                                         |
 | D-016 | interoperabilite et soutenance         | vincent | proposée | VIN-08         | ajoutee avec VIN-08, a completer apres la seance |
+| D-017 | environnement et reponses scriptees    | alade   | proposée | ALA-01         | ajoutee avec ALA-01 ; code : adc1156, 719445e   |
 
 les en-tetes de D-002 a D-008 citent cbfdae8, 2e54ec4, 40f3e86, c65e028 et 142e28b : ces commits viennent de branches reecrites avant fusion et n'existent pas sur main
 2e54ec4 reste seulement sur la branche dilan/vm-stack ; la derniere colonne donne les commits de main ou retrouver chaque entree, et dilan peut corriger ses en-tetes

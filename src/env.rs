@@ -49,6 +49,8 @@ impl std::error::Error for EnvironmentError {
     }
 }
 
+/// host side of SENSE, ACT and RAND
+/// a Fault ends the turn with a report, Io and InvalidResponse end it without one
 pub trait Environment {
     fn sense(&mut self, sensor: u8) -> Result<i64, EnvironmentError>;
     fn act(&mut self, kind: ActionKind, arg: i64) -> Result<bool, EnvironmentError>;
