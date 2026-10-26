@@ -1,4 +1,4 @@
-use crate::decode::{decode, Instruction};
+use crate::decode::{decode, gas_cost, Instruction};
 use crate::env::{ActionKind, Environment, EnvironmentError};
 use crate::fault::Fault;
 use crate::pbc::Program;
@@ -427,44 +427,6 @@ impl Machine {
         self.require_stack(1)?;
         self.stack_len -= 1;
         Ok(self.stack[self.stack_len])
-    }
-}
-
-fn gas_cost(instruction: Instruction) -> u16 {
-    match instruction {
-        Instruction::Halt => 0,
-        Instruction::Pushc(_)
-        | Instruction::Pushi(_)
-        | Instruction::Pop
-        | Instruction::Dup
-        | Instruction::Swap
-        | Instruction::Over
-        | Instruction::Rot
-        | Instruction::Trace
-        | Instruction::Jumpdest => 1,
-        Instruction::Pushcx
-        | Instruction::Gas
-        | Instruction::Add
-        | Instruction::Sub
-        | Instruction::Mul
-        | Instruction::Neg
-        | Instruction::Eq
-        | Instruction::Lt
-        | Instruction::Gt
-        | Instruction::Not
-        | Instruction::And
-        | Instruction::Or
-        | Instruction::Bnot
-        | Instruction::Jmp(_)
-        | Instruction::Jz(_)
-        | Instruction::Jnz(_) => 2,
-        Instruction::Shl | Instruction::Jmpx => 3,
-        Instruction::Xor | Instruction::Load | Instruction::Ret => 4,
-        Instruction::Store | Instruction::Rand => 5,
-        Instruction::Shr | Instruction::Sar | Instruction::Call(_) => 6,
-        Instruction::Div | Instruction::Mod | Instruction::Callx => 7,
-        Instruction::Sense(_) => 8,
-        Instruction::Act(_) => 12,
     }
 }
 
