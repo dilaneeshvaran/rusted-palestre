@@ -37,9 +37,13 @@ pour une partie seulement :
     cargo test --locked --lib arena
     cargo test --locked --test net_frame --test net_server --test net_client --test cli
     cargo test --locked --test fuzz_seeds
+    cargo test --locked --test invariants
+    cargo test --locked --test interop
 
 la premiere joue des matchs en bytecode, la deuxieme lance le module de tests de src/arena.rs (capteurs, actions, tours scriptes, vainqueur),
-la troisieme couvre le reseau et les commandes, comme dans RELEASE.md, et la derniere rejoue les graines du fuzzing
+la troisieme couvre le reseau et les commandes, comme dans RELEASE.md, et la quatrieme rejoue les graines du fuzzing
+invariants lance les tests de proprietes proptest des six invariants (tests/YUS-05.md)
+interop rejoue le pack de tests/interop contre notre vm et notre serveur, et ecrit son rapport dans target/interop-local.json (tests/interop/README.md)
 
 ## les commandes
 
@@ -229,7 +233,7 @@ le vrai fuzzing demande nightly, cargo-fuzz et Linux, ou Docker : les commandes,
 | replay: digest differs from agents/demo-match.sha256 | le match, le monde ou un agent a change | si c'est voulu, regenerer l'empreinte (scripts/README.md) ; sinon chercher la regression |
 | error: cannot update the lock file ... because --locked was passed to prevent this | Cargo.toml a change sans Cargo.lock | lancer cargo build sans --locked pour mettre a jour Cargo.lock, puis commiter les deux fichiers |
 | scripts/demo.sh: line 3: set: pipefail: invalid option name | le script a des fins de ligne CRLF, invisibles apres pipefail | .gitattributes garde les .sh en LF ; sans modification locale a garder, git checkout -- scripts les remet |
-| pas de reseau, par exemple en soutenance | les dependances doivent deja etre dans le cache cargo | lancer cargo fetch --locked a l'avance, puis ajouter --offline aux commandes cargo (RELEASE.md) |
+| pas de reseau, par exemple en soutenance | les dependances, proptest compris, doivent deja etre dans le cache cargo | lancer cargo fetch --locked a l'avance, puis ajouter --offline aux commandes cargo (RELEASE.md) |
 | [::1] ne repond pas | IPv6 desactive sur la machine | utiliser 127.0.0.1 |
 | cargo fuzz echoue a l'edition de liens sous Windows | le runtime ASan de MSVC manque | Docker ou WSL, voir fuzz/README.md |
 
@@ -240,14 +244,14 @@ le vrai fuzzing demande nightly, cargo-fuzz et Linux, ou Docker : les commandes,
 | date | 2026-10-26, Europe/Paris |
 | systeme | macOS 27.0.1 (26A434), arm64, GNU bash 3.2.57 |
 | outils | rustc 1.98.1, cargo 1.98.1, rustfmt 1.9.0, clippy 0.1.98, git 2.50.1 |
-| commit de code verifie | dfd49d1c973b18843063376239e2db30a7b04775 sur main, apres la fusion d'ALA-04 |
-| methode | clone propre dans un dossier neuf, git status vide, chaque commande de ce document lancee telle quelle sous bash |
+| commit de code verifie | 6430eaeabb438b495c766998d7bd6ecb0982f9ff sur main, apres la fusion de YUS-01 a YUS-08 ; premier releve sur dfd49d1, avant ces cartes |
+| methode | clone propre dans un dossier neuf, git status vide, chaque commande de ce document lancee telle quelle sous bash ; l'echange d'ARCHITECTURE.md releve par un proxy entre client et serveur |
 
 | section | resultat |
 |---|---|
 | fmt, clippy, build | code 0 |
-| cargo test --locked | 174 tests passes, aucun echec, aucun test ignore |
-| tests par partie | arena 12, module arena 21, reseau et commandes 50, fuzz_seeds 3, tous passes |
+| cargo test --locked | 226 tests passes, aucun echec, aucun test ignore ; les memes 226 avec --offline |
+| tests par partie | arena 12, module arena 21, reseau et commandes 58, fuzz_seeds 3, invariants 10, interop 1, tous passes |
 | --help, --version | code 0, palestre 0.1.0 |
 | run | harvester : gaz 149, code 0 ; --repeat 2 --transcript : deux tours et leurs rappels ; target/fault.pbc : BadOpcode, gaz 9, trace [7], memoire nulle, code 1 |
 | match | winner: agent 1, empreinte egale a agents/demo-match.sha256 ; un fichier refuse : BadHeader, rien sur stdout, code 1 |

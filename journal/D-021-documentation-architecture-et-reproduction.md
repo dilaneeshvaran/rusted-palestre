@@ -3,7 +3,7 @@
 date : 2026-10-26
 auteur : alade
 statut : proposée
-commits concernes : branche alade/architecture-docs, carte ALA-05 (ARCHITECTURE.md, REPRODUCIBILITY.md et leur releve de verification) ; aucun code modifie, commit de code verifie : dfd49d1 sur main ; le commit de main sera reporte dans l'index apres fusion
+commits concernes : branche alade/architecture-docs, carte ALA-05 (ARCHITECTURE.md, REPRODUCIBILITY.md et leur releve de verification) ; aucun code modifie, commit de code verifie : dfd49d1 sur main ; mise a jour sur la branche alade/soutenance, code verifie : 6430eae ; le commit de main sera reporte dans l'index apres fusion
 
 ## contexte
 
@@ -52,6 +52,8 @@ aucun README existant n'est modifie : la nouvelle documentation les lie
 chaque ligne de sortie montree a ete retrouvee telle quelle dans les sorties du clone propre, et chaque nom de fonction, de fichier ou de test cite a ete cherche dans le depot
 le releve de REPRODUCIBILITY.md donne le commit verifie, le systeme et le resultat de chaque section : 174 tests, l'empreinte c0a465bf...c7a8, exec et client identiques a run en IPv4 et en IPv6, et chaque message de depannage reproduit
 ce releve sera refait sur la revision integree finale, avec le gel du 5 janvier de RELEASE.md
+mise a jour du 26 octobre, apres la fusion de YUS-01 a YUS-08 : gas_cost est passe dans src/decode.rs, la memoire, les sauts et la pile des retours dans src/vm_helpers.rs, EXEC envoie session, mem puis budget, et quatre fichiers de tests sont arrives (invariants, vm_helpers, net_messages, interop)
+la documentation suit ces changements, l'echange reseau a ete releve par un proxy entre un vrai client et un vrai serveur, et le releve refait sur 6430eae donne 226 tests ; aucune commande ni sortie publiee n'a change
 
 relecture et comprehension de alade : a completer par alade
 

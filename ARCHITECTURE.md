@@ -12,13 +12,14 @@ la bibliotheque et le binaire sont sous #![forbid(unsafe_code)]
 | module | role | spec | points d'entree |
 |---|---|---|---|
 | src/pbc.rs | chargeur du fichier .pbc ; BadHeader pour tout fichier refuse | A | Program::load |
-| src/decode.rs | l'instruction a une adresse, avec sa taille | B.3 | decode, Instruction |
+| src/decode.rs | l'instruction a une adresse, sa taille et son cout en gaz | B.3, D | decode, Instruction, gas_cost |
 | src/fault.rs | les seize fautes et leurs chaines exactes | B.5 | Fault |
-| src/vm.rs | piles, gaz, sauts, memoire : un tour complet | B, D | Machine::run_turn, TurnResult |
+| src/vm.rs | un tour complet : cycle de B.2, pile, restauration de la memoire | B, D | Machine::run_turn, TurnResult |
+| src/vm_helpers.rs | memoire bornee, cibles de saut, pile des adresses de retour | B.1, B.4 | load, store, relative_target, absolute_target, push_return, pop_return |
 | src/env.rs | les rappels SENSE, ACT et RAND vus par la vm | E.3, E.4 | Environment, LocalEnvironment |
 | src/arena.rs | monde, capteurs, actions, tours du match, vainqueur | E | Setup, World, play, MatchReport |
 | src/net/frame.rs | cadrage des trames, bornes verifiees avant d'allouer | K.2 | read_frame, write_frame |
-| src/net/messages.rs | types de trames, schemas JSON, codes d'erreur | K.3, K.8 | OPEN a ERROR, ErrorCode |
+| src/net/messages.rs | types de trames, messages JSON des deux cotes et leurs validations, codes d'erreur | K.3, K.8 | OPEN a ERROR, ErrorCode |
 | src/net/callback.rs | lecture des reponses SENSED, ACTED et DREW | K.6 | parse_reply |
 | src/net/server.rs | palestre exec : connexions, sessions, rappels envoyes au client | K | serve |
 | src/net/client.rs | palestre client : session distante, reponses aux rappels | K | RemoteSession, execute_remote |
@@ -59,14 +60,14 @@ pour match, le sha256 final couvre toute la sortie entre la premiere ligne, qui 
 
 une trame fait 1 octet de type, de 0x11 a 0x1D, puis 4 octets de longueur en big-endian, puis le contenu : du JSON, sauf SUBMIT qui porte les octets du .pbc
 la longueur est verifiee avant toute allocation : 98307 octets au plus venant du client, 4194304 venant du serveur
-l'echange d'un tour de harvester dans la case isolee :
+l'echange d'un tour de harvester dans la case isolee, releve entre un vrai client et un vrai serveur, les 256 cellules de mem abregees :
 
     client                                        serveur
     OPEN    {"proto":1,"client":"palestre-cli"}   ->
                                                   <-  READY   {"proto":1,"spec":"PBC1","spec_version":"1.8.0","sessions_max":16}
     SUBMIT  les 239 octets de harvester.pbc       ->
                                                   <-  SESSION {"session":"c1_s1","pbc_sha256":"902df4ca...","code_len":99}
-    EXEC    {"budget":1000,"mem":[0,...],"session":"c1_s1"}  ->
+    EXEC    {"session":"c1_s1","mem":[0,...],"budget":1000}  ->
                                                   <-  SENSE   {"k":2}
     SENSED  {"value":1}                           ->
             ... un aller-retour par rappel, six SENSE pour ce tour
@@ -118,21 +119,25 @@ deux exemples verifies :
 
 | regle | code | tests |
 |---|---|---|
-| determinisme | la vm ne lit ni l'heure ni le systeme ; RAND vient de l'environnement, avec une graine fixe | tests/net_server.rs, tests/arena.rs, tests/cli.rs, tests/local_environment.rs |
-| terminaison | run_loop preleve le gaz de chaque instruction, toutes sauf HALT coutent au moins 1, OutOfGas quand il manque | tests/vm_core.rs |
-| atomicite du tour | finish_turn dans src/vm.rs, play_with dans src/arena.rs | tests/vm_turn.rs, tests/scripted_environment.rs, tests/arena.rs, module de tests de src/arena.rs |
-| isolation de la memoire | memory_address dans src/vm.rs : OutOfBounds hors de 0..=255 | tests/vm_execution.rs |
-| absence de panique | aucun unwrap, expect ni panic! hors des modules de tests | tests/fuzz_seeds.rs, fuzz/ |
-| cout annonce | gas_cost dans src/vm.rs, seule source du cout | tests/vm_core.rs |
+| determinisme | la vm ne lit ni l'heure ni le systeme ; RAND vient de l'environnement, avec une graine fixe | tests/invariants.rs, tests/net_server.rs, tests/arena.rs, tests/cli.rs, tests/local_environment.rs |
+| terminaison | run_loop preleve le gaz de chaque instruction, toutes sauf HALT coutent au moins 1, OutOfGas quand il manque | tests/vm_core.rs, tests/invariants.rs |
+| atomicite du tour | finish_turn dans src/vm.rs, play_with dans src/arena.rs | tests/vm_turn.rs, tests/invariants.rs, tests/scripted_environment.rs, tests/arena.rs, module de tests de src/arena.rs |
+| isolation de la memoire | load et store dans src/vm_helpers.rs : OutOfBounds hors de 0..=255, memoire intacte | tests/vm_helpers.rs, tests/vm_execution.rs, tests/invariants.rs |
+| absence de panique | aucun unwrap, expect ni panic! hors des modules de tests | tests/invariants.rs, tests/fuzz_seeds.rs, fuzz/ |
+| cout annonce | gas_cost dans src/decode.rs, seule source du cout, lue par run_loop | tests/vm_core.rs, tests/invariants.rs |
 | decodage, puis gaz, puis execution (B.2) | run_loop dans src/vm.rs | tests/vm_core.rs |
+| sauts et adresses de retour (B.4) | relative_target, absolute_target, push_return et pop_return dans src/vm_helpers.rs | tests/vm_helpers.rs |
 | chargement et decodage | Program::load, decode | tests/pbc.rs, tests/decode.rs |
 | capteurs, actions, vainqueur | World::sense, World::act, World::winner | module de tests de src/arena.rs, tests/arena.rs |
 | trames et sessions | src/net/frame.rs, src/net/server.rs | tests/net_frame.rs, tests/net_server.rs |
+| messages et validations (K.3, K.8) | src/net/messages.rs | tests/net_messages.rs |
 | client, sessions repetees, sha256 du programme | RemoteSession dans src/net/client.rs | tests/net_client.rs, tests/cli.rs |
+| resultats attendus de la spec, partageables entre groupes | tests/interop/, 27 programmes et 16 cas reseau | tests/interop.rs |
 
 ## pour aller plus loin
 
 - SPEC-PBC-v1.md : la regle exacte de chaque opcode, capteur, action et message
 - journal/README.md : l'index des decisions, dont D-002 (interfaces), D-004 (tour atomique), D-006 (sessions TCP), D-007 (rappels reseau) et D-011 (match)
 - agents/README.md : les deux programmes de demonstration, instruction par instruction
+- tests/interop/README.md et tests/YUS-05.md : le pack d'interoperabilite et les tests de proprietes
 - REPRODUCIBILITY.md : compiler, tester, lancer chaque commande et rejouer le match
