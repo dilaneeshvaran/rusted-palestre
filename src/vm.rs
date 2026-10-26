@@ -2,6 +2,7 @@ use crate::decode::{decode, gas_cost, Instruction};
 use crate::env::{ActionKind, Environment, EnvironmentError};
 use crate::fault::Fault;
 use crate::pbc::Program;
+use crate::vm_helpers;
 
 pub const STACK_SIZE: usize = 64;
 pub const CALL_STACK_SIZE: usize = 16;
@@ -150,16 +151,9 @@ impl Machine {
                 return Ok(());
             }
             match instruction {
-                Instruction::Load => {
-                    let address = self.memory_address().map_err(EnvironmentError::Fault)?;
-                    self.push(memory[address])
-                        .map_err(EnvironmentError::Fault)?;
-                }
-                Instruction::Store => {
-                    self.require_stack(2).map_err(EnvironmentError::Fault)?;
-                    let address = self.memory_address().map_err(EnvironmentError::Fault)?;
-                    memory[address] = self.pop().map_err(EnvironmentError::Fault)?;
-                }
+                Instruction::Load | Instruction::Store => self
+                    .execute_memory(instruction, memory)
+                    .map_err(EnvironmentError::Fault)?,
                 Instruction::Jmp(_)
                 | Instruction::Jz(_)
                 | Instruction::Jnz(_)
@@ -168,7 +162,7 @@ impl Machine {
                 | Instruction::Ret
                 | Instruction::Callx => {
                     self.pc = self
-                        .execute_control(instruction, self.pc + size, program)
+                        .execute_control(instruction, self.pc + size, &program.code)
                         .map_err(EnvironmentError::Fault)?;
                     continue;
                 }
@@ -193,60 +187,60 @@ impl Machine {
         }
     }
 
-    fn memory_address(&mut self) -> Result<usize, Fault> {
-        let address = self.pop()?;
-        if !(0..MEMORY_SIZE as i64).contains(&address) {
-            return Err(Fault::OutOfBounds);
+    fn execute_memory(
+        &mut self,
+        instruction: Instruction,
+        memory: &mut [i64; MEMORY_SIZE],
+    ) -> Result<(), Fault> {
+        match instruction {
+            Instruction::Load => {
+                let address = self.pop()?;
+                self.push(vm_helpers::load(memory, address)?)
+            }
+            Instruction::Store => {
+                self.require_stack(2)?;
+                let address = self.pop()?;
+                let value = self.pop()?;
+                vm_helpers::store(memory, address, value)
+            }
+            _ => Err(Fault::BadOpcode),
         }
-        Ok(address as usize)
     }
 
     fn execute_control(
         &mut self,
         instruction: Instruction,
         next_pc: usize,
-        program: &Program,
+        code: &[u8],
     ) -> Result<usize, Fault> {
         if instruction == Instruction::Ret {
-            if self.call_stack_len == 0 {
-                return Err(Fault::CallStackUnderflow);
-            }
-            self.call_stack_len -= 1;
-            return Ok(self.call_stack[self.call_stack_len]);
+            return vm_helpers::pop_return(&self.call_stack, &mut self.call_stack_len);
         }
         let target = match instruction {
             Instruction::Jmp(offset) | Instruction::Call(offset) => {
-                next_pc as i64 + i64::from(offset)
+                vm_helpers::relative_target(code, next_pc, offset)?
             }
             Instruction::Jz(offset) => {
                 if self.pop()? != 0 {
                     return Ok(next_pc);
                 }
-                next_pc as i64 + i64::from(offset)
+                vm_helpers::relative_target(code, next_pc, offset)?
             }
             Instruction::Jnz(offset) => {
                 if self.pop()? == 0 {
                     return Ok(next_pc);
                 }
-                next_pc as i64 + i64::from(offset)
+                vm_helpers::relative_target(code, next_pc, offset)?
             }
-            Instruction::Jmpx | Instruction::Callx => self.pop()?,
+            Instruction::Jmpx | Instruction::Callx => {
+                vm_helpers::absolute_target(code, self.pop()?)?
+            }
             _ => return Err(Fault::BadOpcode),
         };
-        if target < 0
-            || target >= program.code.len() as i64
-            || program.code[target as usize] != 0x43
-        {
-            return Err(Fault::BadJump);
-        }
         if matches!(instruction, Instruction::Call(_) | Instruction::Callx) {
-            if self.call_stack_len == CALL_STACK_SIZE {
-                return Err(Fault::CallStackOverflow);
-            }
-            self.call_stack[self.call_stack_len] = next_pc;
-            self.call_stack_len += 1;
+            vm_helpers::push_return(&mut self.call_stack, &mut self.call_stack_len, next_pc)?;
         }
-        Ok(target as usize)
+        Ok(target)
     }
 
     fn execute_action(
@@ -468,6 +462,137 @@ mod tests {
         assert_eq!(machine.call_stack, [0; CALL_STACK_SIZE]);
         assert_eq!(machine.pc, 0);
         assert_eq!(machine.gas_remaining, DEFAULT_GAS_BUDGET);
+    }
+
+    #[test]
+    fn memory_dispatch_uses_value_then_address_stack_layout() {
+        let mut machine = Machine::new();
+        let mut memory = [0; MEMORY_SIZE];
+        machine.push(99).unwrap();
+        machine.push(-7).unwrap();
+        machine.push(255).unwrap();
+        assert_eq!(
+            machine.execute_memory(Instruction::Store, &mut memory),
+            Ok(())
+        );
+        assert_eq!(memory[255], -7);
+        assert_eq!(machine.stack_len, 1);
+        assert_eq!(machine.stack[0], 99);
+        machine.push(255).unwrap();
+        assert_eq!(
+            machine.execute_memory(Instruction::Load, &mut memory),
+            Ok(())
+        );
+        assert_eq!(&machine.stack[..machine.stack_len], &[99, -7]);
+    }
+
+    #[test]
+    fn memory_dispatch_checks_stack_depth_before_addresses() {
+        let mut machine = Machine::new();
+        let mut memory = [42; MEMORY_SIZE];
+        assert_eq!(
+            machine.execute_memory(Instruction::Load, &mut memory),
+            Err(Fault::StackUnderflow)
+        );
+        for len in [0, 1] {
+            machine.stack_len = len;
+            machine.stack[0] = -1;
+            assert_eq!(
+                machine.execute_memory(Instruction::Store, &mut memory),
+                Err(Fault::StackUnderflow)
+            );
+            assert_eq!(memory, [42; MEMORY_SIZE]);
+        }
+    }
+
+    #[test]
+    fn conditional_dispatch_skips_validation_only_when_not_taken() {
+        let code = [0x43, 0, 0, 0];
+        for (instruction, condition, taken) in [
+            (Instruction::Jz(-4), 0, true),
+            (Instruction::Jz(-4), -1, false),
+            (Instruction::Jnz(-4), -1, true),
+            (Instruction::Jnz(-4), 0, false),
+        ] {
+            let mut machine = Machine::new();
+            assert_eq!(
+                machine.execute_control(instruction, 3, &code),
+                Err(Fault::StackUnderflow)
+            );
+            machine.push(condition).unwrap();
+            let expected = if taken { Err(Fault::BadJump) } else { Ok(3) };
+            assert_eq!(machine.execute_control(instruction, 3, &code), expected);
+            assert_eq!(machine.stack_len, 0);
+        }
+    }
+
+    #[test]
+    fn calls_save_next_pc_and_returns_accept_unmarked_addresses() {
+        let code = [0x02, 0, 0x43, 0];
+        for instruction in [Instruction::Call(-1), Instruction::Callx] {
+            let mut machine = Machine::new();
+            if instruction == Instruction::Callx {
+                machine.push(2).unwrap();
+            }
+            assert_eq!(machine.execute_control(instruction, 3, &code), Ok(2));
+            assert_eq!(machine.stack_len, 0);
+            assert_eq!(machine.call_stack_len, 1);
+            assert_eq!(machine.execute_control(Instruction::Ret, 4, &code), Ok(3));
+            assert_eq!(machine.call_stack_len, 0);
+        }
+    }
+
+    #[test]
+    fn invalid_calls_leave_the_return_stack_unchanged() {
+        let code = [0x43, 0];
+        for len in [0, CALL_STACK_SIZE] {
+            for instruction in [Instruction::Call(-1), Instruction::Callx] {
+                let mut machine = Machine::new();
+                machine.call_stack_len = len;
+                machine.call_stack.fill(42);
+                if instruction == Instruction::Callx {
+                    machine.push(1).unwrap();
+                }
+                assert_eq!(
+                    machine.execute_control(instruction, 2, &code),
+                    Err(Fault::BadJump)
+                );
+                assert_eq!(machine.call_stack_len, len);
+                assert_eq!(machine.call_stack, [42; CALL_STACK_SIZE]);
+            }
+        }
+    }
+
+    #[test]
+    fn absolute_jump_dispatch_pops_its_target() {
+        let mut machine = Machine::new();
+        let code = [0x02, 0, 0x43, 0];
+        assert_eq!(
+            machine.execute_control(Instruction::Jmpx, 1, &code),
+            Err(Fault::StackUnderflow)
+        );
+        machine.push(2).unwrap();
+        assert_eq!(machine.execute_control(Instruction::Jmpx, 1, &code), Ok(2));
+        assert_eq!(machine.stack_len, 0);
+        assert_eq!(machine.call_stack_len, 0);
+    }
+
+    #[test]
+    fn valid_calls_refuse_a_seventeenth_return_address() {
+        for instruction in [Instruction::Call(-1), Instruction::Callx] {
+            let mut machine = Machine::new();
+            machine.call_stack_len = CALL_STACK_SIZE;
+            machine.call_stack.fill(42);
+            if instruction == Instruction::Callx {
+                machine.push(0).unwrap();
+            }
+            assert_eq!(
+                machine.execute_control(instruction, 1, &[0x43]),
+                Err(Fault::CallStackOverflow)
+            );
+            assert_eq!(machine.call_stack_len, CALL_STACK_SIZE);
+            assert_eq!(machine.call_stack, [42; CALL_STACK_SIZE]);
+        }
     }
 
     fn trace_fixture(code: &[u8], pc: usize) -> Result<(Instruction, usize), Fault> {
