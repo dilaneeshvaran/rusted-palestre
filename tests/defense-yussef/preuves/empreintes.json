@@ -1,0 +1,78 @@
+{
+  "scope": "Fichiers presents lors de la revue ; aucune revision Git attestee",
+  "files": [
+    {
+      "path": "SPEC-PBC-v1.md",
+      "sha256": "7615d4e41a4226bafddc4cc7d6a7286ad007cb3960e641f5ccfa517a9075e53b"
+    },
+    {
+      "path": "Cargo.toml",
+      "sha256": "d34c1b633ab5a591453571ec7e5de5e89734e2683e7a0c3fd18f8dcbc1342648"
+    },
+    {
+      "path": "Cargo.lock",
+      "sha256": "2d809d7c37e97bff59e086c0d373d1539f90d356700b84b5ace428bdfa07835b"
+    },
+    {
+      "path": "src/vm.rs",
+      "sha256": "ab634668cfd0d84f4f694a31288209d1251d6b6661b9088fa83a52fc62231898"
+    },
+    {
+      "path": "src/decode.rs",
+      "sha256": "fe47b1c300d54aa505237f030239d519c287ba5bd4acd99a274171ff1244416f"
+    },
+    {
+      "path": "src/vm_helpers.rs",
+      "sha256": "c1f2946b962c57ca098e03ba1bde52b4778467b7e66867792d376bcc7c3b79bc"
+    },
+    {
+      "path": "src/net/server.rs",
+      "sha256": "207ff76f3cf089e30514bce57eae869fd931f89d02219f653a88b5d2fab4e80e"
+    },
+    {
+      "path": "src/net/frame.rs",
+      "sha256": "2419d6fb16168ff04ac58b7bfb71e30c2a18cc884544c561851dc8e760297cc2"
+    },
+    {
+      "path": "src/net/messages.rs",
+      "sha256": "1709c8a87d1d76baedec31f810250f9c4523e6a57c9c2e109459920b14d96258"
+    },
+    {
+      "path": "src/net/callback.rs",
+      "sha256": "9a7b242b3e08ee44f9bf3618258605ed770716c70ac4fc4aeea86ccab0803b02"
+    },
+    {
+      "path": "tests/interop.rs",
+      "sha256": "30d1f36b0ed9a0e1062a5ffd499d8042e9d5b75d2c214ec603413bc1834e4890"
+    },
+    {
+      "path": "tests/invariants.rs",
+      "sha256": "6ecdd7890fe32fa035de0ac926a511824e1ac8f28ca57caaaa24e64bd4ce0244"
+    },
+    {
+      "path": "tests/vm_core.rs",
+      "sha256": "a70479056979f431477f4fcc5237bb16069515177e5613216727b62da91c9f03"
+    },
+    {
+      "path": "tests/vm_execution.rs",
+      "sha256": "e614283770c4a0e2b6564fee938cd6f332db24896964a7b62adc3156b1111bba"
+    },
+    {
+      "path": "tests/vm_turn.rs",
+      "sha256": "efb5c1aeb4bb8f9af01674b72ca92a9317fc3999286412c216c951523203d342"
+    },
+    {
+      "path": "tests/vm_helpers.rs",
+      "sha256": "76350932083aeff20112f42cebbae01446ddf15e2b135f5f803d989ce0aea11b"
+    },
+    {
+      "path": "tests/net_server.rs",
+      "sha256": "6512a151b183de7ed5f94fb48a1af4dd9112cdae5f3b7db6a89e6653a53f1c4e"
+    },
+    {
+      "path": "tests/net_frame.rs",
+      "sha256": "231fdd5499cd7de6931845a84f1841c912ff31b3a408cdf3dcea3cdb221ac08e"
+    }
+  ],
+  "date": "2026-10-26"
+}
