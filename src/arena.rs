@@ -197,6 +197,30 @@ impl World {
             .fold(0, |mask, (bit, _)| mask | 1 << bit)
     }
 
+    /// SENSE answers for one agent (E.3), read without changing the world
+    fn sense(&self, agent: usize, sensor: u8, turn: i64, turns_max: i64) -> Result<i64, Fault> {
+        let me = self.agents[agent];
+        let other = self.agents[1 - agent];
+        Ok(match sensor {
+            0 => me.x,
+            1 => me.y,
+            2 => me.energy,
+            3 => me.carried,
+            4 => self.resource_at(me.x, me.y),
+            5 => turn,
+            6 => agent as i64,
+            7 if other.alive => (me.x - other.x).abs() + (me.y - other.y).abs(),
+            7 => -1,
+            8 => self.mask(agent, |x, y| !self.open(x, y)),
+            9 => self.mask(agent, |x, y| self.resource_at(x, y) > 0),
+            10 => self.width - 1,
+            11 => self.height - 1,
+            12 => turns_max,
+            13 => self.mask(agent, |x, y| self.occupied(x, y)),
+            _ => return Err(Fault::BadSensor),
+        })
+    }
+
     /// energy decrement and death check, applied even after a fault (E.2 steps 5 and 6)
     fn end_turn(&mut self, agent: usize) {
         let state = &mut self.agents[agent];
@@ -254,27 +278,9 @@ struct Turn<'a> {
 
 impl Environment for Turn<'_> {
     fn sense(&mut self, sensor: u8) -> Result<i64, EnvironmentError> {
-        let world = &*self.world;
-        let me = world.agents[self.agent];
-        let other = world.agents[1 - self.agent];
-        Ok(match sensor {
-            0 => me.x,
-            1 => me.y,
-            2 => me.energy,
-            3 => me.carried,
-            4 => world.resource_at(me.x, me.y),
-            5 => self.number,
-            6 => self.agent as i64,
-            7 if other.alive => (me.x - other.x).abs() + (me.y - other.y).abs(),
-            7 => -1,
-            8 => world.mask(self.agent, |x, y| !world.open(x, y)),
-            9 => world.mask(self.agent, |x, y| world.resource_at(x, y) > 0),
-            10 => world.width - 1,
-            11 => world.height - 1,
-            12 => self.setup.turns_max,
-            13 => world.mask(self.agent, |x, y| world.occupied(x, y)),
-            _ => return Err(EnvironmentError::Fault(Fault::BadSensor)),
-        })
+        self.world
+            .sense(self.agent, sensor, self.number, self.setup.turns_max)
+            .map_err(EnvironmentError::Fault)
     }
 
     fn act(&mut self, kind: ActionKind, arg: i64) -> Result<bool, EnvironmentError> {
@@ -484,4 +490,198 @@ pub fn play(setup: &Setup, programs: [&Program; 2]) -> Result<MatchReport, Match
         world,
         winner,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// a grid without walls or resources, the rest as in the demo
+    fn plain(width: i64, height: i64, starts: [(i64, i64); 2]) -> Setup {
+        Setup {
+            width,
+            height,
+            walls: vec![],
+            resources: vec![],
+            starts,
+            ..Setup::demo()
+        }
+    }
+
+    /// answer on turn 1 of 500
+    fn sense(world: &World, agent: usize, sensor: u8) -> Result<i64, Fault> {
+        world.sense(agent, sensor, 1, 500)
+    }
+
+    #[test]
+    fn position_and_grid_limits_reach_the_corners_of_the_smallest_and_largest_grids() {
+        for (width, height, starts) in [
+            (2, 1, [(0, 0), (1, 0)]),
+            (1, 2, [(0, 1), (0, 0)]),
+            (256, 256, [(0, 0), (255, 255)]),
+        ] {
+            let world = World::new(&plain(width, height, starts)).unwrap();
+            for (agent, (x, y)) in starts.into_iter().enumerate() {
+                assert_eq!(
+                    [0, 1, 10, 11].map(|sensor| sense(&world, agent, sensor)),
+                    [Ok(x), Ok(y), Ok(width - 1), Ok(height - 1)]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn energy_carried_cell_and_identifier_belong_to_the_acting_agent() {
+        let setup = Setup {
+            resources: vec![((1, 0), 1000)],
+            ..plain(2, 1, [(0, 0), (1, 0)])
+        };
+        let mut world = World::new(&setup).unwrap();
+        world.agents[0].energy = 1;
+        world.agents[1].carried = 12;
+        // energy, carried, resource on the cell, identifier
+        assert_eq!(
+            [2, 3, 4, 6].map(|sensor| sense(&world, 0, sensor)),
+            [Ok(1), Ok(0), Ok(0), Ok(0)]
+        );
+        assert_eq!(
+            [2, 3, 4, 6].map(|sensor| sense(&world, 1, sensor)),
+            [Ok(40), Ok(12), Ok(1000), Ok(1)]
+        );
+    }
+
+    #[test]
+    fn turn_sensors_give_the_turn_being_played_and_the_last_one() {
+        let world = World::new(&plain(2, 1, [(0, 0), (1, 0)])).unwrap();
+        for (turn, turns_max) in [(1, 1), (1, 500), (500, 500)] {
+            for agent in 0..2 {
+                assert_eq!(world.sense(agent, 5, turn, turns_max), Ok(turn));
+                assert_eq!(world.sense(agent, 12, turn, turns_max), Ok(turns_max));
+            }
+        }
+    }
+
+    #[test]
+    fn distance_ignores_walls_and_is_minus_one_once_the_other_agent_is_dead() {
+        // a full wall column: no path between the agents, the distance stays 2
+        let setup = Setup {
+            walls: vec![(1, 0), (1, 1), (1, 2)],
+            ..plain(3, 3, [(0, 1), (2, 1)])
+        };
+        let mut world = World::new(&setup).unwrap();
+        assert_eq!(sense(&world, 0, 7), Ok(2));
+        assert_eq!(sense(&world, 1, 7), Ok(2));
+        world.agents[1].alive = false;
+        assert_eq!(sense(&world, 0, 7), Ok(-1));
+        for (width, height, starts, distance) in [
+            (2, 1, [(0, 0), (1, 0)], 1),
+            (256, 256, [(0, 0), (255, 255)], 510),
+        ] {
+            let world = World::new(&plain(width, height, starts)).unwrap();
+            assert_eq!(sense(&world, 0, 7), Ok(distance));
+            assert_eq!(sense(&world, 1, 7), Ok(distance));
+        }
+    }
+
+    #[test]
+    fn blocked_mask_counts_the_border_and_walls_but_not_agents() {
+        let corners = World::new(&plain(3, 3, [(0, 0), (2, 2)])).unwrap();
+        assert_eq!(sense(&corners, 0, 8), Ok(0b1001));
+        assert_eq!(sense(&corners, 1, 8), Ok(0b0110));
+        // one column: the other agent to the south is no wall
+        let column = World::new(&plain(1, 2, [(0, 0), (0, 1)])).unwrap();
+        assert_eq!(sense(&column, 0, 8), Ok(0b1011));
+        assert_eq!(sense(&column, 1, 8), Ok(0b1110));
+        let setup = Setup {
+            walls: vec![(1, 0), (2, 1), (1, 2), (0, 1)],
+            ..plain(3, 3, [(1, 1), (0, 0)])
+        };
+        assert_eq!(sense(&World::new(&setup).unwrap(), 0, 8), Ok(0b1111));
+    }
+
+    #[test]
+    fn resource_mask_shows_presence_around_the_agent_but_not_under_it() {
+        // one unit to the east, a thousand to the south, four under agent 0
+        let setup = Setup {
+            resources: vec![((2, 0), 1), ((1, 1), 1000), ((1, 0), 4)],
+            ..plain(3, 2, [(1, 0), (0, 1)])
+        };
+        let mut world = World::new(&setup).unwrap();
+        assert_eq!(sense(&world, 0, 9), Ok(0b0110));
+        assert_eq!(sense(&world, 0, 4), Ok(4));
+        assert_eq!(sense(&world, 1, 9), Ok(0b0010));
+        let east = world.cell(2, 0).unwrap();
+        world.resources[east] = 0;
+        assert_eq!(sense(&world, 0, 9), Ok(0b0100));
+    }
+
+    #[test]
+    fn agent_mask_sees_only_living_neighbours() {
+        let mut world = World::new(&plain(3, 3, [(1, 1), (2, 1)])).unwrap();
+        assert_eq!(sense(&world, 0, 13), Ok(0b0010));
+        assert_eq!(sense(&world, 1, 13), Ok(0b1000));
+        world.agents[1].alive = false;
+        assert_eq!(sense(&world, 0, 13), Ok(0));
+        let diagonal = World::new(&plain(3, 3, [(1, 1), (2, 2)])).unwrap();
+        assert_eq!(sense(&diagonal, 0, 13), Ok(0));
+    }
+
+    #[test]
+    fn blocked_and_agent_masks_predict_every_move() {
+        let setup = Setup {
+            walls: vec![(1, 1)],
+            ..plain(3, 3, [(0, 0), (2, 2)])
+        };
+        let start = World::new(&setup).unwrap();
+        let cells: Vec<_> = (0..3)
+            .flat_map(|y| (0..3).map(move |x| (x, y)))
+            .filter(|&(x, y)| start.open(x, y))
+            .collect();
+        for &me in &cells {
+            for &other in cells.iter().filter(|&&cell| cell != me) {
+                for alive in [true, false] {
+                    for direction in 0..4 {
+                        let mut world = start.clone();
+                        (world.agents[0].x, world.agents[0].y) = me;
+                        (world.agents[1].x, world.agents[1].y) = other;
+                        world.agents[1].alive = alive;
+                        let blocked = sense(&world, 0, 8).unwrap() | sense(&world, 0, 13).unwrap();
+                        let mut random = setup.seed;
+                        let moved = Turn {
+                            world: &mut world,
+                            agent: 0,
+                            number: 1,
+                            setup: &setup,
+                            random: &mut random,
+                        }
+                        .act(ActionKind::Move, direction)
+                        .unwrap();
+                        assert_eq!(
+                            moved,
+                            (blocked >> direction) & 1 == 0,
+                            "{me:?} {other:?} {alive} {direction}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn answers_repeat_for_the_same_world_and_unknown_sensors_are_bad_sensor() {
+        let demo = Setup::demo();
+        let (first, second) = (World::new(&demo).unwrap(), World::new(&demo).unwrap());
+        for agent in 0..2 {
+            for sensor in 0..=u8::MAX {
+                let answer = first.sense(agent, sensor, 7, 500);
+                assert_eq!(first.sense(agent, sensor, 7, 500), answer);
+                assert_eq!(second.sense(agent, sensor, 7, 500), answer);
+                if sensor <= 13 {
+                    assert!(answer.is_ok());
+                } else {
+                    assert_eq!(answer, Err(Fault::BadSensor));
+                }
+            }
+        }
+    }
 }
