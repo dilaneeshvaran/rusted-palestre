@@ -1,0 +1,337 @@
+maryo@MAGUI:/mnt/c/Users/maryo/OneDrive/Bureau/School/5-IW-ESGI/Lang RUST/rusted-palestre$ cargo fmt && cargo test && cargo clippy --all-targets -- -D warnings
+   Compiling rustix v1.1.5
+   Compiling getrandom v0.4.3
+   Compiling num-traits v0.2.19
+   Compiling rand v0.10.3
+   Compiling tempfile v3.27.0
+   Compiling rusty-fork v0.3.1
+   Compiling proptest v1.12.0
+   Compiling palestre v0.1.0 (/mnt/c/Users/maryo/OneDrive/Bureau/School/5-IW-ESGI/Lang RUST/rusted-palestre)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 20.66s
+     Running unittests src/lib.rs (target/debug/deps/palestre-f2aa1c3d2814eb84)
+
+running 17 tests
+test net::callback::tests::replies_reject_incomplete_ambiguous_or_invalid_payloads ... ok
+test net::callback::tests::replies_accept_bounds_whitespace_and_escaped_names ... ok
+test net::server::tests::states_permit_only_the_expected_messages ... ok
+test net::server::tests::callback_serialization_keeps_its_reserved_storage ... ok
+test vm::tests::absolute_jump_dispatch_pops_its_target ... ok
+test vm::tests::calls_save_next_pc_and_returns_accept_unmarked_addresses ... ok
+test vm::tests::communication_failure_restores_memory_and_returns_no_report ... ok
+test vm::tests::fault_finalization_restores_memory_but_keeps_the_execution_report ... ok
+test vm::tests::conditional_dispatch_skips_validation_only_when_not_taken ... ok
+test vm::tests::invalid_calls_leave_the_return_stack_unchanged ... ok
+test vm::tests::memory_dispatch_checks_stack_depth_before_addresses ... ok
+test vm::tests::memory_dispatch_uses_value_then_address_stack_layout ... ok
+test vm::tests::reset_clears_both_stacks_pc_and_gas ... ok
+test vm::tests::successful_finalization_keeps_memory_changes ... ok
+test vm::tests::trace_buffer_keeps_its_storage_when_filled_to_the_budget ... ok
+test vm::tests::valid_calls_refuse_a_seventeenth_return_address ... ok
+test net::server::tests::callback_exchanges_reuse_both_prepared_buffers ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/main.rs (target/debug/deps/palestre-8d76486b219f632b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/agents.rs (target/debug/deps/agents-61581a2ef845190b)
+
+running 8 tests
+test harvester_jumps_hit_markers_and_every_act_ends_the_turn ... ok
+test harvester_branches_have_a_fixed_callback_order_and_gas ... ok
+test idler_ends_every_turn_at_once_without_callbacks ... ok
+test harvester_remembers_its_heading_between_turns ... ok
+test demo_files_pass_the_loader_with_their_expected_layout ... ok
+test harvester_never_faults_or_acts_twice_on_extreme_sensor_values ... ok
+test harvester_moves_like_its_reference_model_in_every_neighbourhood ... ok
+test run_command_executes_both_demo_files ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/arena.rs (target/debug/deps/arena-ecf31ebef9403632)
+
+running 11 tests
+test invalid_setups_are_rejected_before_any_turn ... ok
+test a_fault_restores_the_world_but_keeps_the_report_and_the_turn_decrement ... ok
+test moves_fail_outside_the_grid_into_walls_onto_living_agents_and_for_bad_directions ... ok
+test a_dead_agent_is_neither_counted_nor_blocking_for_the_rest_of_the_turn ... ok
+test sensors_describe_the_acting_agent_and_its_neighbourhood ... ok
+test rand_draws_one_seeded_stream_in_turn_order ... ok
+test death_drops_carried_resources_on_the_current_cell ... ok
+test the_winner_carries_the_most_then_has_the_most_energy ... ok
+test take_drop_and_eat_respect_their_limits ... ok
+test turns_max_ends_the_match_and_identifiers_never_break_a_tie ... ok
+test demo_match_replays_identically_and_the_harvester_wins ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/cli.rs (target/debug/deps/cli-b76d1c8ed27252d0)
+
+running 13 tests
+test exec_reports_a_bind_error ... ok
+test run_reports_a_missing_file ... ok
+test run_loads_a_real_file_with_spaces_and_prints_its_execution_report ... ok
+test run_reports_runtime_fault_and_restored_memory ... ok
+test run_repeats_the_same_random_trace_from_the_fixed_seed ... ok
+test help_and_version_succeed ... ok
+test match_rejects_a_bad_program_before_printing_anything ... ok
+test run_rejects_bad_header_before_printing_a_turn_report ... ok
+test client_repeats_executions_and_records_the_same_transcript_as_run ... ok
+test match_prints_the_setup_and_winner_and_replays_with_the_same_digest ... ok
+test invalid_arguments_are_rejected ... ok
+test exec_serves_multiple_connections_on_ipv4_and_ipv6 ... ok
+test real_client_and_server_match_local_reports_on_ipv4_and_ipv6 ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/decode.rs (target/debug/deps/decode-3b21bd3b8bff13a8)
+
+running 5 tests
+test decoder_checks_pc_before_reading_and_uses_only_the_target_offset ... ok
+test every_immediate_requires_its_complete_operand ... ok
+test multi_byte_operands_keep_their_sign_and_big_endian_order ... ok
+test sensor_and_action_operands_are_unsigned_and_checked_by_the_vm ... ok
+test every_opcode_has_the_instruction_size_and_gas_from_b3 ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/fuzz_seeds.rs (target/debug/deps/fuzz_seeds-e47568214dfbdaab)
+
+running 3 tests
+test the_largest_valid_seed_sits_exactly_on_both_size_limits ... ok
+test decoder_seeds_keep_the_fuzz_properties ... ok
+test loader_seeds_keep_the_fuzz_properties ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/interfaces.rs (target/debug/deps/interfaces-2872396c0292d729)
+
+running 3 tests
+test environment_supports_ordered_callbacks_and_failed_actions ... ok
+test fault_names_match_annex_b5 ... ok
+test sensor_fault_is_distinct_from_callback_failure ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/interop.rs (target/debug/deps/interop-1e8a24f594e43452)
+
+running 1 test
+test exchange_pack_matches_local_vm_and_server ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/invariants.rs (target/debug/deps/invariants-569e1bc050a78f30)
+
+running 10 tests
+test valid_files_round_trip_but_truncation_and_trailing_bytes_fail ... ok
+test invalid_memory_indices_fault_without_modifying_memory ... ok
+test decoding_arbitrary_offsets_is_bounded ... ok
+test faults_roll_back_writes_but_keep_gas_trace_and_attempted_action ... ok
+test arbitrary_programs_respect_report_and_rollback_bounds ... ok
+test generated_loops_stop_when_the_next_instruction_cannot_be_paid ... ok
+test straight_programs_charge_only_the_executed_instruction_costs ... ok
+test identical_inputs_replay_the_same_report_and_callbacks ... ok
+test stores_change_only_the_addressed_cells ... ok
+test loader_accepts_or_rejects_arbitrary_bytes_without_panicking ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.55s
+
+     Running tests/local_environment.rs (target/debug/deps/local_environment-c3981005fa829ac2)
+
+running 4 tests
+test action_names_match_the_execution_report ... ok
+test actions_respect_the_empty_cell_and_negative_quantities ... ok
+test isolated_cell_exposes_all_fourteen_sensors ... ok
+test random_stream_is_repeatable_from_the_fixed_seed ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/net_client.rs (target/debug/deps/net_client-ae765fa4000c675f)
+
+running 8 tests
+test client_rejects_invalid_session_attestations ... ok
+test real_client_reuses_a_session_with_memory_carried_by_the_caller ... ok
+test real_client_uses_its_environment_for_values_faults_and_failures ... ok
+test real_client_accepts_a_result_larger_than_the_client_to_server_limit ... ok
+test client_executes_one_session_again_without_resubmitting ... ok
+test client_returns_no_report_after_disconnect_error_or_unexpected_message ... ok
+test client_preserves_opaque_session_and_accepts_another_spec_revision ... ok
+test client_rejects_invalid_results ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/net_frame.rs (target/debug/deps/net_frame-a6e4e652807fe609)
+
+running 12 tests
+test a_writer_that_stops_making_progress_returns_write_zero ... ok
+test empty_frames_preserve_the_next_frame_boundary ... ok
+test all_frame_types_are_checked_on_read_and_write ... ok
+test eof_is_clean_only_between_frames ... ok
+test frames_handle_fragmented_and_concatenated_messages ... ok
+test interrupted_reads_resume_in_the_header_and_payload ... ok
+test invalid_headers_are_rejected_without_allocating_or_reading_the_payload ... ok
+test partial_and_interrupted_writes_emit_complete_consecutive_frames ... ok
+test read_errors_are_not_reported_as_clean_eof_or_bad_frames ... ok
+test write_errors_propagate_after_any_partial_header_or_payload ... ok
+test wire_length_is_four_byte_big_endian ... ok
+test payload_limits_are_inclusive_in_both_directions ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/net_messages.rs (target/debug/deps/net_messages-40518727a891c871)
+
+running 16 tests
+test callback_messages_preserve_action_names_and_i64_values ... ok
+test sensed_requires_exactly_one_value_or_runtime_fault ... ok
+test open_negotiates_transport_without_comparing_spec_versions ... ok
+test exec_round_trip_keeps_memory_budget_and_session ... ok
+test response_parsing_rejects_missing_fields_and_wrong_types ... ok
+test error_codes_and_connection_policy_match_k8 ... ok
+test malformed_fields_are_rejected_before_semantic_validation ... ok
+test ready_reports_spec_version_separately_from_proto ... ok
+test open_distinguishes_bad_json_fields_from_unsupported_protocols ... ok
+test result_validation_rejects_invalid_memory_gas_faults_and_actions ... ok
+test session_ids_are_ascii_bounded_and_opaque ... ok
+test session_attestations_validate_hash_and_code_length ... ok
+test exec_validates_memory_and_budget_at_the_request_boundary ... ok
+test submit_keeps_binary_pbc_bytes_on_the_wire ... ok
+test fault_serialization_preserves_all_runtime_names ... ok
+test result_round_trip_preserves_memory_action_trace_and_null_fault ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/net_server.rs (target/debug/deps/net_server-f7906f81b7139e9b)
+
+running 24 tests
+test disconnect_during_callback_never_sends_result ... ok
+test callback_accepts_a_maximum_length_frame_and_escaped_field_names ... ok
+test oversized_unknown_and_truncated_frames_are_bad_frames ... ok
+test large_trace_result_uses_the_server_frame_limit_and_survives_a_fault ... ok
+test binary_submit_during_a_callback_is_an_unexpected_message ... ok
+test callbacks_are_refused_before_sending_when_the_budget_is_insufficient ... ok
+test callback_fault_is_a_result_and_restores_memory_while_retaining_trace ... ok
+test malformed_json_fields_and_types_close_connections ... ok
+test invalid_sessions_are_bad_frames ... ok
+test sessions_are_retained_but_execution_memory_is_not ... ok
+test halt_can_be_executed_repeatedly_with_new_memory_and_exact_results ... ok
+test unknown_session_keeps_connection_open_and_existing_session_usable ... ok
+test callbacks_follow_the_vm_order_and_replay_the_same_result_bytes ... ok
+test forbidden_messages_in_greeting_and_idle_close_connections ... ok
+test bad_proto_bad_program_bad_memory_and_bad_budget_close_connections ... ok
+test result_waits_for_the_complete_reply_to_each_callback ... ok
+test two_connections_have_independent_greetings_sessions_and_limits ... ok
+test invalid_callback_replies_close_without_result ... ok
+test runtime_faults_from_bytecode_have_conforming_remote_results ... ok
+test session_limit_keeps_all_existing_sessions_and_connection_open ... ok
+test each_callback_accepts_only_its_exact_reply ... ok
+test every_sensor_fault_keeps_the_attempted_action_and_execution_report ... ok
+test disconnect_at_every_reply_boundary_closes_without_result ... ok
+test complete_transcripts_repeat_across_connections_for_all_sensors_and_actions ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.38s
+
+     Running tests/pbc.rs (target/debug/deps/pbc-7dfcb2a9fe93bdbe)
+
+running 6 tests
+test loader_leaves_opcode_validation_to_execution ... ok
+test loads_signed_big_endian_constants_and_preserves_code ... ok
+test rejects_bad_magic_version_flags_and_constant_count ... ok
+test rejects_every_truncation_and_extra_bytes ... ok
+test rejects_zero_oversized_and_false_code_lengths ... ok
+test accepts_maximum_constants_and_code_sizes ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/vm_core.rs (target/debug/deps/vm_core-c307c599148ce9ab)
+
+running 23 tests
+test gas_can_spend_the_entire_budget_before_halt ... ok
+test every_instruction_that_grows_a_full_stack_reports_overflow ... ok
+test gas_pushes_998_with_the_usual_budget ... ok
+test each_stack_instruction_checks_all_required_inputs ... ok
+test halt_is_free_and_stops_before_the_next_byte ... ok
+test halt_succeeds_after_the_last_gas_is_spent ... ok
+test machine_resets_each_turn_and_preserves_the_supplied_memory ... ok
+test out_of_gas_takes_precedence_over_bad_const_and_underflow ... ok
+test operations_without_net_growth_work_on_a_full_stack ... ok
+test out_of_gas_takes_precedence_over_overflow_on_a_full_stack ... ok
+test pc_range_is_checked_even_when_no_gas_remains ... ok
+test pushc_reads_first_and_last_constant_as_i64 ... ok
+test pushc_reports_bad_const_after_charging_gas ... ok
+test pushcx_pops_the_index_and_pushes_the_constant ... ok
+test pushcx_rejects_negative_and_out_of_range_i64_indices ... ok
+test pushi_sign_extends_and_advances_over_its_operand ... ok
+test refused_instruction_leaves_unspent_gas_unchanged ... ok
+test refused_trace_does_not_add_a_value ... ok
+test stack_operations_keep_the_specified_order ... ok
+test trace_pops_the_value_and_survives_a_later_fault ... ok
+test truncated_operand_is_reported_before_gas_is_checked ... ok
+test unknown_opcode_is_reported_before_gas_is_checked ... ok
+test trace_is_reserved_for_the_budget_including_the_maximum_budget ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/vm_execution.rs (target/debug/deps/vm_execution-cf541a22b0b35e81)
+
+running 13 tests
+test all_fifteen_runtime_faults_are_observable_with_the_real_decoder ... ok
+test arithmetic_and_memory_check_all_required_stack_inputs ... ok
+test call_stack_overflow_and_reset_work_for_both_call_forms ... ok
+test arithmetic_comparison_and_bitwise_operations_use_the_correct_order_and_cost ... ok
+test conditional_jumps_validate_the_target_only_when_taken ... ok
+test calls_return_without_requiring_a_marker_at_the_return_address ... ok
+test division_and_remainder_by_zero_are_charged_before_faulting ... ok
+test jumps_reject_negative_past_end_and_unmarked_targets ... ok
+test loads_and_stores_at_both_memory_limits_and_persists_across_turns ... ok
+test memory_rejects_negative_and_out_of_range_addresses ... ok
+test relative_and_absolute_jumps_can_land_inside_an_operand ... ok
+test shifts_cover_signed_values_and_every_count_boundary ... ok
+test unary_arithmetic_is_wrapping_and_not_differs_from_bnot ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/vm_helpers.rs (target/debug/deps/vm_helpers-8ddd9d0ba4377bda)
+
+running 8 tests
+test a_marker_inside_an_operand_is_a_valid_target ... ok
+test invalid_memory_addresses_leave_memory_unchanged ... ok
+test absolute_targets_are_bounded_and_require_a_marker ... ok
+test memory_access_preserves_values_and_neighbouring_cells ... ok
+test relative_targets_start_at_the_next_instruction ... ok
+test return_stack_holds_sixteen_addresses_and_pops_in_reverse_order ... ok
+test returns_preserve_the_saved_address_without_validating_a_marker ... ok
+test target_arithmetic_never_wraps_into_the_code ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/vm_turn.rs (target/debug/deps/vm_turn-7570362511d55b12)
+
+running 14 tests
+test action_limit_resets_for_each_turn ... ok
+test communication_errors_abort_without_a_turn_result ... ok
+test each_action_records_its_argument_and_pushes_its_outcome ... ok
+test callback_faults_produce_reports_but_bad_header_is_an_invalid_response ... ok
+test gas_is_checked_before_second_action_and_empty_argument ... ok
+test full_stack_callbacks_report_overflow_but_act_replaces_its_argument ... ok
+test invalid_sensor_and_action_do_not_call_the_host ... ok
+test real_store_is_rolled_back_while_gas_trace_and_action_survive ... ok
+test refused_callbacks_do_not_reach_the_host ... ok
+test second_action_is_rejected_even_after_a_failed_action_and_without_an_argument ... ok
+test sense_and_rand_push_host_values_and_charge_their_costs ... ok
+test world_restore_belongs_to_the_caller_and_reports_keep_the_attempt ... ok
+test writes_are_also_rolled_back_when_a_callback_cannot_finish ... ok
+test writes_are_rolled_back_for_decode_pc_gas_and_callback_faults ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests palestre
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Checking palestre v0.1.0 (/mnt/c/Users/maryo/OneDrive/Bureau/School/5-IW-ESGI/Lang RUST/rusted-palestre)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.31s
