@@ -221,6 +221,57 @@ impl World {
         })
     }
 
+    /// ACT for one agent (E.4); false is a failed action, never a fault
+    fn act(&mut self, agent: usize, kind: ActionKind, arg: i64, eat_rate: i64) -> bool {
+        let Agent { x, y, .. } = self.agents[agent];
+        let cell = self.cell(x, y);
+        match kind {
+            ActionKind::Move => {
+                let target = usize::try_from(arg)
+                    .ok()
+                    .and_then(|direction| STEPS.get(direction))
+                    .map(|(dx, dy)| (x + dx, y + dy));
+                match target {
+                    Some((to_x, to_y)) if self.open(to_x, to_y) && !self.occupied(to_x, to_y) => {
+                        let me = &mut self.agents[agent];
+                        me.x = to_x;
+                        me.y = to_y;
+                        // a successful move costs one more energy than the turn itself
+                        me.energy = me.energy.saturating_sub(1);
+                        true
+                    }
+                    _ => false,
+                }
+            }
+            ActionKind::Take => {
+                if let Some(cell) = cell {
+                    let taken = self.resources[cell].min(TAKE_MAX);
+                    self.resources[cell] -= taken;
+                    let me = &mut self.agents[agent];
+                    me.carried = me.carried.saturating_add(taken);
+                }
+                true
+            }
+            ActionKind::Drop if arg >= 0 => {
+                let me = &mut self.agents[agent];
+                let dropped = arg.min(me.carried);
+                me.carried -= dropped;
+                if let Some(cell) = cell {
+                    self.resources[cell] = self.resources[cell].saturating_add(dropped);
+                }
+                true
+            }
+            ActionKind::Eat if arg >= 0 => {
+                let me = &mut self.agents[agent];
+                let eaten = arg.min(me.carried);
+                me.carried -= eaten;
+                me.energy = me.energy.saturating_add(eat_rate.saturating_mul(eaten));
+                true
+            }
+            ActionKind::Drop | ActionKind::Eat => false,
+        }
+    }
+
     /// energy decrement and death check, applied even after a fault (E.2 steps 5 and 6)
     fn end_turn(&mut self, agent: usize) {
         let state = &mut self.agents[agent];
@@ -284,57 +335,7 @@ impl Environment for Turn<'_> {
     }
 
     fn act(&mut self, kind: ActionKind, arg: i64) -> Result<bool, EnvironmentError> {
-        let world = &mut *self.world;
-        let Agent { x, y, .. } = world.agents[self.agent];
-        let cell = world.cell(x, y);
-        let ok = match kind {
-            ActionKind::Move => {
-                let target = usize::try_from(arg)
-                    .ok()
-                    .and_then(|direction| STEPS.get(direction))
-                    .map(|(dx, dy)| (x + dx, y + dy));
-                match target {
-                    Some((to_x, to_y)) if world.open(to_x, to_y) && !world.occupied(to_x, to_y) => {
-                        let agent = &mut world.agents[self.agent];
-                        agent.x = to_x;
-                        agent.y = to_y;
-                        // a successful move costs one more energy than the turn itself
-                        agent.energy = agent.energy.saturating_sub(1);
-                        true
-                    }
-                    _ => false,
-                }
-            }
-            ActionKind::Take => {
-                if let Some(cell) = cell {
-                    let taken = world.resources[cell].min(TAKE_MAX);
-                    world.resources[cell] -= taken;
-                    let agent = &mut world.agents[self.agent];
-                    agent.carried = agent.carried.saturating_add(taken);
-                }
-                true
-            }
-            ActionKind::Drop if arg >= 0 => {
-                let agent = &mut world.agents[self.agent];
-                let dropped = arg.min(agent.carried);
-                agent.carried -= dropped;
-                if let Some(cell) = cell {
-                    world.resources[cell] = world.resources[cell].saturating_add(dropped);
-                }
-                true
-            }
-            ActionKind::Eat if arg >= 0 => {
-                let agent = &mut world.agents[self.agent];
-                let eaten = arg.min(agent.carried);
-                agent.carried -= eaten;
-                agent.energy = agent
-                    .energy
-                    .saturating_add(self.setup.eat_rate.saturating_mul(eaten));
-                true
-            }
-            ActionKind::Drop | ActionKind::Eat => false,
-        };
-        Ok(ok)
+        Ok(self.world.act(self.agent, kind, arg, self.setup.eat_rate))
     }
 
     fn rand(&mut self) -> Result<i64, EnvironmentError> {
@@ -683,5 +684,166 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_move_changes_only_the_position_and_one_energy() {
+        for (direction, to) in [(0, (1, 0)), (1, (2, 1)), (2, (1, 2)), (3, (0, 1))] {
+            let mut world = World::new(&plain(3, 3, [(1, 1), (2, 2)])).unwrap();
+            let mut expected = world.clone();
+            (expected.agents[0].x, expected.agents[0].y) = to;
+            expected.agents[0].energy = 39;
+            assert!(world.act(0, ActionKind::Move, direction, 10));
+            assert_eq!(world, expected);
+        }
+        // the move itself never kills: death comes with the turn decrement
+        let mut world = World::new(&plain(3, 3, [(1, 1), (2, 2)])).unwrap();
+        world.agents[0].energy = 1;
+        assert!(world.act(0, ActionKind::Move, 2, 10));
+        assert_eq!(world.agents[0].energy, 0);
+        assert!(world.agents[0].alive);
+    }
+
+    #[test]
+    fn failed_moves_change_nothing_and_only_a_living_agent_blocks() {
+        // agent 0 at (0,1): wall to the north, agent 1 to the east, border to the west
+        let setup = Setup {
+            walls: vec![(0, 0)],
+            ..plain(3, 3, [(0, 1), (1, 1)])
+        };
+        let mut world = World::new(&setup).unwrap();
+        let before = world.clone();
+        for direction in [0, 1, 3, 4, -1, i64::MIN, i64::MAX] {
+            assert!(
+                !world.act(0, ActionKind::Move, direction, 10),
+                "{direction}"
+            );
+            assert_eq!(world, before, "{direction}");
+        }
+        world.agents[1].alive = false;
+        assert!(world.act(0, ActionKind::Move, 1, 10));
+        assert_eq!((world.agents[0].x, world.agents[0].y), (1, 1));
+    }
+
+    #[test]
+    fn take_picks_up_at_most_five_resources_whatever_its_argument() {
+        for (on_cell, taken) in [(0, 0), (3, 3), (5, 5), (7, 5)] {
+            for arg in [0, -1, i64::MIN, i64::MAX] {
+                let setup = Setup {
+                    resources: vec![((0, 0), on_cell)],
+                    ..plain(2, 1, [(0, 0), (1, 0)])
+                };
+                let mut world = World::new(&setup).unwrap();
+                world.agents[0].carried = 2;
+                let mut expected = world.clone();
+                expected.resources[0] = on_cell - taken;
+                expected.agents[0].carried = 2 + taken;
+                assert!(world.act(0, ActionKind::Take, arg, 10));
+                assert_eq!(world, expected, "{on_cell} {arg}");
+            }
+        }
+    }
+
+    #[test]
+    fn drop_and_eat_are_bounded_by_what_is_carried_and_fail_on_a_negative_quantity() {
+        for kind in [ActionKind::Drop, ActionKind::Eat] {
+            for (arg, ok, moved) in [
+                (0, true, 0),
+                (3, true, 3),
+                (4, true, 4),
+                (9, true, 4),
+                (i64::MAX, true, 4),
+                (-1, false, 0),
+                (i64::MIN, false, 0),
+            ] {
+                // 4 carried, 2 already on the cell
+                let setup = Setup {
+                    resources: vec![((0, 0), 2)],
+                    ..plain(2, 1, [(0, 0), (1, 0)])
+                };
+                let mut world = World::new(&setup).unwrap();
+                world.agents[0].carried = 4;
+                let mut expected = world.clone();
+                expected.agents[0].carried = 4 - moved;
+                if kind == ActionKind::Drop {
+                    expected.resources[0] = 2 + moved;
+                } else {
+                    expected.agents[0].energy = 40 + 10 * moved;
+                }
+                assert_eq!(world.act(0, kind, arg, 10), ok, "{kind:?} {arg}");
+                assert_eq!(world, expected, "{kind:?} {arg}");
+            }
+        }
+    }
+
+    #[test]
+    fn eat_converts_with_the_given_rate_and_saturates() {
+        assert_eq!(Setup::demo().eat_rate, 10);
+        for (eat_rate, energy) in [(0, 40), (10, 70), (i64::MAX, i64::MAX)] {
+            let mut world = World::new(&plain(2, 1, [(0, 0), (1, 0)])).unwrap();
+            world.agents[0].carried = 3;
+            assert!(world.act(0, ActionKind::Eat, 3, eat_rate));
+            assert_eq!(
+                (world.agents[0].carried, world.agents[0].energy),
+                (0, energy)
+            );
+        }
+    }
+
+    #[test]
+    fn actions_keep_resources_except_eat_and_never_touch_the_other_agent() {
+        // agent 0 at (0,0) on 7 with 4 carried, 2 more on (1,0), agent 1 at (2,0)
+        let setup = Setup {
+            resources: vec![((0, 0), 7), ((1, 0), 2)],
+            ..plain(3, 1, [(0, 0), (2, 0)])
+        };
+        let total = |world: &World| {
+            world.resources.iter().sum::<i64>()
+                + world.agents.iter().map(|agent| agent.carried).sum::<i64>()
+        };
+        for kind in [
+            ActionKind::Move,
+            ActionKind::Take,
+            ActionKind::Drop,
+            ActionKind::Eat,
+        ] {
+            for arg in [i64::MIN, -1, 0, 1, 3, 5, 9, i64::MAX] {
+                let mut world = World::new(&setup).unwrap();
+                world.agents[0].carried = 4;
+                let before = world.clone();
+                world.act(0, kind, arg, 10);
+                let lost = total(&before) - total(&world);
+                let gained = world.agents[0].energy - before.agents[0].energy;
+                if kind == ActionKind::Eat {
+                    assert_eq!(gained, 10 * lost, "{kind:?} {arg}");
+                } else {
+                    assert_eq!(lost, 0, "{kind:?} {arg}");
+                }
+                assert_eq!(world.agents[1], before.agents[1]);
+                assert_eq!(world.resources[1..], before.resources[1..]);
+            }
+        }
+    }
+
+    #[test]
+    fn the_turn_uses_the_match_eat_rate_and_answers_a_failed_action_with_false() {
+        let setup = Setup {
+            eat_rate: 3,
+            ..plain(2, 1, [(0, 0), (1, 0)])
+        };
+        let mut world = World::new(&setup).unwrap();
+        world.agents[0].carried = 2;
+        let mut random = setup.seed;
+        let mut turn = Turn {
+            world: &mut world,
+            agent: 0,
+            number: 1,
+            setup: &setup,
+            random: &mut random,
+        };
+        assert!(matches!(turn.act(ActionKind::Eat, -1), Ok(false)));
+        assert!(matches!(turn.act(ActionKind::Move, 4), Ok(false)));
+        assert!(matches!(turn.act(ActionKind::Eat, 2), Ok(true)));
+        assert_eq!((world.agents[0].carried, world.agents[0].energy), (0, 46));
     }
 }
