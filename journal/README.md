@@ -35,5 +35,15 @@ une entree part dans la meme PR que le code qu'elle explique, ou avant lui ; une
 | D-019 | actions de l'arene                     | alade   | proposée | ALA-03         | ajoutee avec ALA-03 ; code : 12dad07            |
 | D-020 | tours du match, annulation et vainqueur | alade   | proposée | ALA-04         | ajoutee avec ALA-04 ; code : 12dad07            |
 
+| D-017 | decodeur et table de gaz partagee      | yussef  | proposée | YUS-01, YUS-07 | travail local, aucun commit cree |
+| D-018 | trames bornees                        | yussef  | proposée | YUS-03, YUS-07 | travail local, aucun commit cree |
+| D-019 | validation des messages               | yussef  | proposée | YUS-04, YUS-07 | travail local, aucun commit cree |
+| D-020 | proprietes et invariants              | yussef  | proposée | YUS-05, YUS-07 | travail local, aucun commit cree |
+
+D-017 a D-020 sont redigees le 26 octobre apres les implementations concernees.
+Leurs numeros sont libres dans la copie locale inspectee ; verifier main a
+l'ouverture de la PR et renumeroter en cas de collision, selon la regle ci-dessus.
+Leur statut reste proposee jusqu'a la relecture d'Alade et la confirmation de
+comprehension par Yussef. Aucun echange de relecture n'est atteste ici.
 les en-tetes de D-002 a D-008 citent cbfdae8, 2e54ec4, 40f3e86, c65e028 et 142e28b : ces commits viennent de branches reecrites avant fusion et n'existent pas sur main
 2e54ec4 reste seulement sur la branche dilan/vm-stack ; la derniere colonne donne les commits de main ou retrouver chaque entree, et dilan peut corriger ses en-tetes
