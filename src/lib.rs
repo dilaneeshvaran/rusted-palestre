@@ -7,3 +7,4 @@ pub mod fault;
 pub mod net;
 pub mod pbc;
 pub mod vm;
+pub mod vm_helpers;
