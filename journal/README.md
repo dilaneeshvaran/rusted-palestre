@@ -35,6 +35,7 @@ une entree part dans la meme PR que le code qu'elle explique, ou avant lui ; une
 | D-019 | actions de l'arene                     | alade   | proposée | ALA-03         | ajoutee avec ALA-03 ; code : 12dad07            |
 | D-020 | tours du match, annulation et vainqueur | alade   | proposée | ALA-04         | ajoutee avec ALA-04 ; code : 12dad07            |
 | D-021 | documentation d'architecture et de reproduction | alade   | proposée | ALA-05         | 6430eae ; code verifie : dfd49d1, puis 6430eae |
+| D-022 | slides, plan de parole et repetitions  | alade   | proposée | ALA-06         | ajoutee avec ALA-06 ; code verifie : 6430eae   |
 
 | D-017 | decodeur et table de gaz partagee      | yussef  | proposée | YUS-01, YUS-07 | travail local, aucun commit cree |
 | D-018 | trames bornees                        | yussef  | proposée | YUS-03, YUS-07 | travail local, aucun commit cree |
