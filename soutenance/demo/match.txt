@@ -1,0 +1,102 @@
+match: agents/idler.pbc vs agents/harvester.pbc
+setup: grid 7x5, energy 40, turns_max 500, gas_budget 1000, eat_rate 10, seed 1
+walls: (3,1) (3,2) (3,3)
+resources: (5,1)=4 (1,2)=3 (5,3)=6 (1,4)=5
+starts: agent 0 (0,0), agent 1 (6,4)
+A . . . . . .
+. . . # . 4 .
+. 3 . # . . .
+. . . # . 6 .
+. 5 . . . . B
+agent 0: sha256 7bb7dce4647d701949abde7d472ad77c4928ce9cad93512545289307a73172a7
+agent 1: sha256 902df4caa52e6cf32db1f278da8a0852a941f603e78f30a6c6d1d609a1a937a5
+turn 1, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 39, carried 0
+turn 1, agent 1: gas 164, fault null, act MOVE arg=0 ok=true, trace [], at (6,3), energy 38, carried 0
+turn 2, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 38, carried 0
+turn 2, agent 1: gas 124, fault null, act MOVE arg=3 ok=true, trace [], at (5,3), energy 36, carried 0
+turn 3, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 37, carried 0
+turn 3, agent 1: gas 37, fault null, act TAKE arg=0 ok=true, trace [], at (5,3), energy 35, carried 5
+turn 4, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 36, carried 0
+turn 4, agent 1: gas 37, fault null, act TAKE arg=0 ok=true, trace [], at (5,3), energy 34, carried 6
+turn 5, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 35, carried 0
+turn 5, agent 1: gas 164, fault null, act MOVE arg=3 ok=true, trace [], at (4,3), energy 32, carried 6
+turn 6, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 34, carried 0
+turn 6, agent 1: gas 164, fault null, act MOVE arg=0 ok=true, trace [], at (4,2), energy 30, carried 6
+turn 7, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 33, carried 0
+turn 7, agent 1: gas 164, fault null, act MOVE arg=0 ok=true, trace [], at (4,1), energy 28, carried 6
+turn 8, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 32, carried 0
+turn 8, agent 1: gas 124, fault null, act MOVE arg=1 ok=true, trace [], at (5,1), energy 26, carried 6
+turn 9, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 31, carried 0
+turn 9, agent 1: gas 37, fault null, act TAKE arg=0 ok=true, trace [], at (5,1), energy 25, carried 10
+turn 10, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 30, carried 0
+turn 10, agent 1: gas 164, fault null, act MOVE arg=1 ok=true, trace [], at (6,1), energy 23, carried 10
+turn 11, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 29, carried 0
+turn 11, agent 1: gas 164, fault null, act MOVE arg=2 ok=true, trace [], at (6,2), energy 21, carried 10
+turn 12, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 28, carried 0
+turn 12, agent 1: gas 164, fault null, act MOVE arg=2 ok=true, trace [], at (6,3), energy 19, carried 10
+turn 13, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 27, carried 0
+turn 13, agent 1: gas 164, fault null, act MOVE arg=2 ok=true, trace [], at (6,4), energy 17, carried 10
+turn 14, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 26, carried 0
+turn 14, agent 1: gas 164, fault null, act MOVE arg=3 ok=true, trace [], at (5,4), energy 15, carried 10
+turn 15, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 25, carried 0
+turn 15, agent 1: gas 164, fault null, act MOVE arg=3 ok=true, trace [], at (4,4), energy 13, carried 10
+turn 16, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 24, carried 0
+turn 16, agent 1: gas 164, fault null, act MOVE arg=3 ok=true, trace [], at (3,4), energy 11, carried 10
+turn 17, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 23, carried 0
+turn 17, agent 1: gas 164, fault null, act MOVE arg=3 ok=true, trace [], at (2,4), energy 9, carried 10
+turn 18, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 22, carried 0
+turn 18, agent 1: gas 36, fault null, act EAT arg=1 ok=true, trace [], at (2,4), energy 18, carried 9
+turn 19, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 21, carried 0
+turn 19, agent 1: gas 124, fault null, act MOVE arg=3 ok=true, trace [], at (1,4), energy 16, carried 9
+turn 20, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 20, carried 0
+turn 20, agent 1: gas 37, fault null, act TAKE arg=0 ok=true, trace [], at (1,4), energy 15, carried 14
+turn 21, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 19, carried 0
+turn 21, agent 1: gas 164, fault null, act MOVE arg=3 ok=true, trace [], at (0,4), energy 13, carried 14
+turn 22, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 18, carried 0
+turn 22, agent 1: gas 164, fault null, act MOVE arg=0 ok=true, trace [], at (0,3), energy 11, carried 14
+turn 23, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 17, carried 0
+turn 23, agent 1: gas 164, fault null, act MOVE arg=0 ok=true, trace [], at (0,2), energy 9, carried 14
+turn 24, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 16, carried 0
+turn 24, agent 1: gas 36, fault null, act EAT arg=1 ok=true, trace [], at (0,2), energy 18, carried 13
+turn 25, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 15, carried 0
+turn 25, agent 1: gas 124, fault null, act MOVE arg=1 ok=true, trace [], at (1,2), energy 16, carried 13
+turn 26, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 14, carried 0
+turn 26, agent 1: gas 37, fault null, act TAKE arg=0 ok=true, trace [], at (1,2), energy 15, carried 16
+turn 27, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 13, carried 0
+turn 27, agent 1: gas 164, fault null, act MOVE arg=1 ok=true, trace [], at (2,2), energy 13, carried 16
+turn 28, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 12, carried 0
+turn 28, agent 1: gas 164, fault null, act MOVE arg=2 ok=true, trace [], at (2,3), energy 11, carried 16
+turn 29, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 11, carried 0
+turn 29, agent 1: gas 164, fault null, act MOVE arg=2 ok=true, trace [], at (2,4), energy 9, carried 16
+turn 30, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 10, carried 0
+turn 30, agent 1: gas 36, fault null, act EAT arg=1 ok=true, trace [], at (2,4), energy 18, carried 15
+turn 31, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 9, carried 0
+turn 31, agent 1: gas 164, fault null, act MOVE arg=3 ok=true, trace [], at (1,4), energy 16, carried 15
+turn 32, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 8, carried 0
+turn 32, agent 1: gas 164, fault null, act MOVE arg=3 ok=true, trace [], at (0,4), energy 14, carried 15
+turn 33, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 7, carried 0
+turn 33, agent 1: gas 164, fault null, act MOVE arg=0 ok=true, trace [], at (0,3), energy 12, carried 15
+turn 34, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 6, carried 0
+turn 34, agent 1: gas 164, fault null, act MOVE arg=0 ok=true, trace [], at (0,2), energy 10, carried 15
+turn 35, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 5, carried 0
+turn 35, agent 1: gas 36, fault null, act EAT arg=1 ok=true, trace [], at (0,2), energy 19, carried 14
+turn 36, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 4, carried 0
+turn 36, agent 1: gas 164, fault null, act MOVE arg=0 ok=true, trace [], at (0,1), energy 17, carried 14
+turn 37, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 3, carried 0
+turn 37, agent 1: gas 164, fault null, act MOVE arg=1 ok=true, trace [], at (1,1), energy 15, carried 14
+turn 38, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 2, carried 0
+turn 38, agent 1: gas 164, fault null, act MOVE arg=1 ok=true, trace [], at (2,1), energy 13, carried 14
+turn 39, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 1, carried 0
+turn 39, agent 1: gas 164, fault null, act MOVE arg=2 ok=true, trace [], at (2,2), energy 11, carried 14
+turn 40, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 0, carried 0, dead
+turn 40, agent 1: gas 164, fault null, act MOVE arg=2 ok=true, trace [], at (2,3), energy 9, carried 14
+end: turn 40, 1 agent(s) alive
+. . . . . . .
+. . . # . . .
+. . . # . . .
+. . B # . . .
+. . . . . . .
+agent 0: dead, at (0,0), energy 0, carried 0
+agent 1: alive, at (2,3), energy 9, carried 14
+winner: agent 1
+transcript sha256: c0a465bfe4e2f8a05c338334391b0abf00f186334dad7b428bcab507abb8c7a8
