@@ -124,9 +124,7 @@ impl Connection {
 
     fn open(&mut self) -> Result<(), FrameError> {
         let open: messages::Open = messages::parse(&self.payload).map_err(FrameError::Protocol)?;
-        if open.proto.as_u64() != Some(1) {
-            return Err(FrameError::Protocol(ErrorCode::BadProto));
-        }
+        open.validate().map_err(FrameError::Protocol)?;
         send_json(
             &mut self.stream,
             messages::READY,
