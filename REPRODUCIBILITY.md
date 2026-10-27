@@ -145,6 +145,21 @@ extraits du match de demonstration, code 0 :
 l'idler meurt au tour 40 et le match s'arrete apres ce tour ; le harvester gagne avec 14 ressources portees
 les regles des tours, de la mort et du vainqueur sont celles de l'annexe E
 
+un match nul, avec le meme programme des deux cotes :
+
+    cargo run --locked --quiet -- match agents/idler.pbc agents/idler.pbc
+
+extraits, code 0 :
+
+    turn 40, agent 0: gas 0, fault null, act null, trace [], at (0,0), energy 0, carried 0, dead
+    turn 40, agent 1: gas 0, fault null, act null, trace [], at (6,4), energy 0, carried 0, dead
+    end: turn 40, 0 agent(s) alive
+    ...
+    winner: null (draw)
+
+les deux meurent au tour 40 sans rien porter, a energie 0 : ni carried ni energy ne les departage (E.5)
+d'autres appariements et leur resultat : tests/interop/arena.md
+
 ### exec et client : une execution distante
 
 dans un premier terminal :
@@ -261,3 +276,20 @@ le vrai fuzzing demande nightly, cargo-fuzz et Linux, ou Docker : les commandes,
 | non verifie ici | les variantes PowerShell de scripts/README.md et RELEASE.md, le fuzzing sous Windows (fuzz/README.md), une machine sans IPv6 |
 
 a refaire sur la revision integree finale, avec le gel du 5 janvier prevu dans RELEASE.md
+
+### reprise du 27 octobre, carte ALA-08
+
+seulement les tests, la demo, le rejeu et les matchs de l'arene, depuis un clone propre de la branche alade/arena-interop, sur le meme poste et avec les memes outils
+le code est celui de main, plus les deux tests d'arene de 18fdaa7
+
+| section | resultat |
+|---|---|
+| fmt, clippy, build | code 0 |
+| cargo test --locked | 228 tests passes, aucun echec, aucun test ignore ; les memes 228 avec --offline |
+| tests par partie | arena 14, module arena 21 |
+| scripts/demo.sh | code 0 : cargo test, cargo build, le match avec winner: agent 1, puis demo: ok |
+| scripts/replay.sh | ok sans argument, empreinte c0a465bf...c7a8 ; ok avec harvester contre harvester, empreinte b21d2747...d7b1 |
+| match nul | idler contre idler : end: turn 40, 0 agent(s) alive, winner: null (draw), code 0 |
+| matchs de reference | les quatre de tests/interop/arena.md, joues deux fois chacun : sorties identiques, et les resultats du tableau |
+
+run, exec et client et le depannage n'ont pas ete relances : leur resultat reste celui du releve ci-dessus
