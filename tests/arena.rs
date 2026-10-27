@@ -54,6 +54,15 @@ fn agent(report: &MatchReport, id: usize) -> Agent {
     report.world.agents()[id]
 }
 
+/// a program of the interop pack, the same file the other groups run
+fn interop(name: &str) -> Program {
+    let path = format!(
+        "{}/tests/interop/programs/{name}.pbc",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    Program::load(&fs::read(path).unwrap()).unwrap()
+}
+
 #[test]
 fn sensors_describe_the_acting_agent_and_its_neighbourhood() {
     let mut sense_all = vec![];
@@ -313,4 +322,63 @@ fn demo_match_replays_identically_and_the_harvester_wins() {
         World::new(&demo).unwrap().to_string(),
         "A . . . . . .\n. . . # . 4 .\n. 3 . # . . .\n. . . # . 6 .\n. 5 . . . . B\n"
     );
+}
+
+#[test]
+fn a_second_act_undoes_the_first_action_in_the_world_but_not_in_the_report() {
+    // TAKE then DROP 1: the interop case second-action-charged expects AlreadyActed after 27 gas,
+    // with the TAKE as the attempted action; here the world also gets its five resources back
+    let report = play(
+        &setup([(1, 1), (0, 2)], 20, 1),
+        [&interop("second-action-charged"), &program(IDLE)],
+    )
+    .unwrap();
+    let turn = &report.turns[0];
+    assert_eq!(turn.result.fault, Some(Fault::AlreadyActed));
+    assert_eq!(turn.result.gas_used, 27);
+    assert_eq!(
+        turn.result.act,
+        Some(ActionRecord {
+            kind: ActionKind::Take,
+            arg: 0,
+            ok: true
+        })
+    );
+    assert_eq!(
+        turn.after,
+        Agent {
+            x: 1,
+            y: 1,
+            energy: 19,
+            carried: 0,
+            alive: true
+        }
+    );
+    assert_eq!(report.world.resource_at(1, 1), 7);
+}
+
+#[test]
+fn the_shared_callback_program_reads_the_world_and_drops_nothing_with_success() {
+    // SENSE 7, RAND and DROP 3, each traced, as in the interop case ordered-callbacks; there the
+    // scripted client answers DROP with false, the world answers true: only arg < 0 fails (E.4)
+    let report = play(
+        &setup([(1, 1), (0, 2)], 20, 1),
+        [&interop("ordered-callbacks"), &program(IDLE)],
+    )
+    .unwrap();
+    let turn = &report.turns[0];
+    assert_eq!(turn.result.fault, None);
+    assert_eq!(turn.result.gas_used, 29);
+    assert_eq!(turn.result.trace, [2, 6364136223846793006, 1]);
+    assert_eq!(
+        turn.result.act,
+        Some(ActionRecord {
+            kind: ActionKind::Drop,
+            arg: 3,
+            ok: true
+        })
+    );
+    // nothing carried, nothing dropped: only the turn energy is gone
+    assert_eq!((turn.after.carried, turn.after.energy), (0, 19));
+    assert_eq!(report.world.resource_at(1, 1), 7);
 }
