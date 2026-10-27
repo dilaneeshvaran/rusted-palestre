@@ -8,6 +8,7 @@ statuts possibles : proposée, adoptée, révisée, abandonnée
 une entree par tache (carte), pas une par commit ; une tache livree en plusieurs PR complete son entree au lieu d'en ouvrir une autre (D-015)
 prendre le numero qui suit le plus grand present sur main au moment d'ouvrir la PR, dans le nom du fichier comme dans le titre
 si deux PR prennent le meme numero, la derniere a fusionner renumerote son entree avant la fusion
+un numero peut etre reserve dans l'index avant d'ecrire l'entree ; le numero suivant se compte alors reservations comprises, sans attendre qu'un autre redacteur ait fini (D-027)
 une entree part dans la meme PR que le code qu'elle explique, ou avant lui ; une entree ecrite apres le code le dit dans son contexte
 
 ## index
@@ -30,22 +31,24 @@ une entree part dans la meme PR que le code qu'elle explique, ou avant lui ; une
 | D-014 | arithmetique enveloppante et decalages | vincent | proposée | VIN-02, VIN-07 | 50d306f ; code : 719445e, 1d9589f               |
 | D-015 | tenue du journal des decisions         | vincent | proposée | VIN-07         | 51e796d                                         |
 | D-016 | interoperabilite et soutenance         | vincent | proposée | VIN-08         | ajoutee avec VIN-08, a completer apres la seance |
-| D-017 | environnement et reponses scriptees    | alade   | proposée | ALA-01         | ajoutee avec ALA-01 ; code : adc1156, 719445e   |
-| D-018 | monde et capteurs                      | alade   | proposée | ALA-02         | ajoutee avec ALA-02 ; code : 12dad07            |
-| D-019 | actions de l'arene                     | alade   | proposée | ALA-03         | ajoutee avec ALA-03 ; code : 12dad07            |
-| D-020 | tours du match, annulation et vainqueur | alade   | proposée | ALA-04         | ajoutee avec ALA-04 ; code : 12dad07            |
+| D-017 | environnement et reponses scriptees    | alade   | proposée | ALA-01, ALA-07 | e68c808, retouchee avec ALA-07 ; code : adc1156, 719445e |
+| D-018 | monde et capteurs                      | alade   | proposée | ALA-02, ALA-07 | 19a293f, retouchee avec ALA-07 ; code : 12dad07 |
+| D-019 | actions de l'arene                     | alade   | proposée | ALA-03, ALA-07 | 2731f4a, retouchee avec ALA-07 ; code : 12dad07 |
+| D-020 | tours du match, annulation et vainqueur | alade   | proposée | ALA-04, ALA-07 | dfd49d1, retouchee avec ALA-07 ; code : 12dad07 |
 | D-021 | documentation d'architecture et de reproduction | alade   | proposée | ALA-05         | 6430eae ; code verifie : dfd49d1, puis 6430eae |
 | D-022 | slides, plan de parole et repetitions  | alade   | proposée | ALA-06         | ajoutee avec ALA-06 ; code verifie : 6430eae   |
+| D-027 | suivi des entrees de l'environnement et de l'arene | alade   | proposée | ALA-07         | ajoutee avec ALA-07 ; code verifie : 9cf52af   |
 
-| D-017 | decodeur et table de gaz partagee      | yussef  | proposée | YUS-01, YUS-07 | travail local, aucun commit cree |
-| D-018 | trames bornees                        | yussef  | proposée | YUS-03, YUS-07 | travail local, aucun commit cree |
-| D-019 | validation des messages               | yussef  | proposée | YUS-04, YUS-07 | travail local, aucun commit cree |
-| D-020 | proprietes et invariants              | yussef  | proposée | YUS-05, YUS-07 | travail local, aucun commit cree |
+| D-017 | decodeur et table de gaz partagee      | yussef  | proposée | YUS-01, YUS-07 | 907139e (PR #22) ; numero reserve : D-023 |
+| D-018 | trames bornees                        | yussef  | proposée | YUS-03, YUS-07 | 907139e (PR #22) ; numero reserve : D-024 |
+| D-019 | validation des messages               | yussef  | proposée | YUS-04, YUS-07 | 907139e (PR #22) ; numero reserve : D-025 |
+| D-020 | proprietes et invariants              | yussef  | proposée | YUS-05, YUS-07 | 907139e (PR #22) ; numero reserve : D-026 |
 
 D-017 a D-020 sont redigees le 26 octobre apres les implementations concernees.
 Leurs numeros sont libres dans la copie locale inspectee ; verifier main a
 l'ouverture de la PR et renumeroter en cas de collision, selon la regle ci-dessus.
 Leur statut reste proposee jusqu'a la relecture d'Alade et la confirmation de
 comprehension par Yussef. Aucun echange de relecture n'est atteste ici.
+27 octobre, ALA-07 : ces quatre numeros etaient deja pris sur main par les entrees d'alade (PR #18 a #21) avant la fusion de la PR #22 ; D-023 a D-026 sont reserves, dans le meme ordre, au renumerotage de ces entrees par yussef, et leurs fichiers ne sont pas modifies ici
 les en-tetes de D-002 a D-008 citent cbfdae8, 2e54ec4, 40f3e86, c65e028 et 142e28b : ces commits viennent de branches reecrites avant fusion et n'existent pas sur main
 2e54ec4 reste seulement sur la branche dilan/vm-stack ; la derniere colonne donne les commits de main ou retrouver chaque entree, et dilan peut corriger ses en-tetes

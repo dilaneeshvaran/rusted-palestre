@@ -3,7 +3,8 @@
 date : 2026-10-26
 auteur : alade
 statut : proposée
-commits concernes : branche alade/scripted-environment, carte ALA-01 (Script, tests a travers la vm, documentation du trait) ; code deja present : adc1156 et 719445e ; le commit de main sera reporte dans l'index apres fusion
+commits concernes : branche alade/scripted-environment, carte ALA-01 (Script, tests a travers la vm, documentation du trait) ; code deja present : adc1156 et 719445e ; sur main : e68c808 (PR #18) ; retouchee avec ALA-07 sans changer la decision (D-027)
+relecteur prevu : dilan pour ALA-07
 
 ## contexte
 
@@ -61,14 +62,18 @@ apres le tour, l'appelant separe les deux cas :
     match machine.run_turn(&program, &mut memory, budget, &mut environment) {
         Ok(result) => {
             // result.fault vaut None ou une faute de B.5 ; sur faute la memoire est deja restauree,
-            // le monde reste a restaurer par l'appelant, comme play dans src/arena.rs
+            // le monde reste a restaurer par l'appelant, comme play_with dans src/arena.rs
         }
         Err(error) => {
             // Io ou InvalidResponse : aucun rapport, le tour n'a pas abouti
         }
     }
 
-relecture et comprehension de alade : a completer par alade
+mise a jour du 27 octobre, carte ALA-07 : l'exemple renvoyait a play pour la restauration du monde ; depuis ALA-04, elle est dans play_with
+depuis YUS-05 et YUS-06, tests/invariants.rs et tests/interop.rs ont chacun leur Script, mais aucun n'est une copie de celui-ci : le premier rend des valeurs en boucle et note les rappels sans verifier leur ordre, le second suit l'ordre comme ici mais lit ses reponses dans les fixtures JSON de tests/interop et rend InvalidResponse au lieu de paniquer
+le signal de la derniere section n'est donc pas atteint : Script reste dans son fichier
+
+relecture et comprehension de alade : a completer par alade, sur : pourquoi Io et InvalidResponse ne rendent aucun rapport alors qu'une Fault en rend un, et pourquoi un BadHeader rendu par un rappel devient InvalidResponse (finish_turn dans src/vm.rs) ; pourquoi Script panique au lieu de rendre une valeur par defaut ; ce que prouve la file vide a la fin de chaque test ; dire aussi si la proposition a ete adoptee sans comprehension immediate
 
 ## ce qui nous ferait changer d'avis
 

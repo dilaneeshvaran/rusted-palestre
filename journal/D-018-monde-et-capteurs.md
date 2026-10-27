@@ -3,7 +3,8 @@
 date : 2026-10-26
 auteur : alade
 statut : proposée
-commits concernes : branche alade/world-sensors, carte ALA-02 (World::sense et tests des capteurs) ; code deja present : 12dad07 (arene de vincent, D-011) ; le commit de main sera reporte dans l'index apres fusion
+commits concernes : branche alade/world-sensors, carte ALA-02 (World::sense et tests des capteurs) ; code deja present : 12dad07 (arene de vincent, D-011) ; sur main : 19a293f (PR #19) ; retouchee avec ALA-07 sans changer la decision (D-027)
+relecteur prevu : dilan pour ALA-07
 
 ## contexte
 
@@ -51,7 +52,7 @@ le comportement ne change pas : tests/arena.rs et tests/agents.rs passent sans m
 les mutants ont echoue : SENSE 8 comptant les agents comme des murs fait echouer le test du masque bloque, SENSE 7 ignorant la mort de l'autre fait echouer le test de distance ; le fichier a ensuite ete restaure
 le test de prediction relie 8 et 13 a MOVE : il echouerait si un masque ou le deplacement s'ecartait de E.3
 
-relecture et comprehension de alade : a completer par alade
+relecture et comprehension de alade : a completer par alade, sur : pourquoi &self suffit a garantir qu'un capteur ne modifie pas le monde ; pourquoi SENSE 8 | SENSE 13 predit le succes de MOVE ; pourquoi les tests sont dans le module de src/arena.rs et pas dans tests/ ; dire aussi si la proposition a ete adoptee sans comprehension immediate
 
 ## ce qui nous ferait changer d'avis
 
