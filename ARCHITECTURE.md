@@ -140,4 +140,5 @@ deux exemples verifies :
 - journal/README.md : l'index des decisions, dont D-002 (interfaces), D-004 (tour atomique), D-006 (sessions TCP), D-007 (rappels reseau) et D-011 (match)
 - agents/README.md : les deux programmes de demonstration, instruction par instruction
 - tests/interop/README.md et tests/YUS-05.md : le pack d'interoperabilite et les tests de proprietes
+- tests/interop/arena.md : chaque regle de l'annexe E avec son test, nos lectures a comparer en seance et des matchs de reference
 - REPRODUCIBILITY.md : compiler, tester, lancer chaque commande et rejouer le match
