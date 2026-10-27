@@ -3,7 +3,8 @@
 date : 2026-10-26
 auteur : alade
 statut : proposée
-commits concernes : branche alade/arena-actions, carte ALA-03 (World::act et tests des actions), ecrite sur alade/world-sensors puis rebasee sur main apres la fusion de la PR #19 (19a293f) ; code deja present : 12dad07 (arene de vincent, D-011) ; le commit de main sera reporte dans l'index apres fusion
+commits concernes : branche alade/arena-actions, carte ALA-03 (World::act et tests des actions), ecrite sur alade/world-sensors puis rebasee sur main apres la fusion de la PR #19 (19a293f) ; code deja present : 12dad07 (arene de vincent, D-011) ; sur main : 2731f4a (PR #20) ; retouchee avec ALA-07 sans changer la decision (D-027)
+relecteur prevu : dilan pour ALA-07
 
 ## contexte
 
@@ -51,7 +52,7 @@ le comportement ne change pas : tests/arena.rs et tests/agents.rs passent sans m
 les mutants ont echoue : un MOVE rate qui preleve une energie, TAKE sans limite de cinq, EAT a un taux de 10 code en dur ; le fichier a ensuite ete restaure
 la branche est partie de alade/world-sensors, alors en relecture, pour reutiliser son module de tests sans conflit ; elle a ete rebasee sur main des la fusion de la PR #19 (19a293f)
 
-relecture et comprehension de alade : a completer par alade
+relecture et comprehension de alade : a completer par alade, sur : pourquoi World::act rend un bool et pas un Result ; pourquoi un MOVE reussi a energie 1 ne tue pas l'agent ; pourquoi TAKE reussit sur une case vide ; dire aussi si la proposition a ete adoptee sans comprehension immediate
 
 ## ce qui nous ferait changer d'avis
 
