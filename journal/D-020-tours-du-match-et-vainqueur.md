@@ -3,7 +3,8 @@
 date : 2026-10-26
 auteur : alade
 statut : proposée
-commits concernes : branche alade/match-turns, carte ALA-04 (play_with, World::winner, tests du coordinateur par tours scriptes, match reel avec faute et match nul), ecrite sur alade/arena-actions alors en relecture ; code deja present : 12dad07 (arene et commande match de vincent, D-011) ; le commit de main sera reporte dans l'index apres fusion
+commits concernes : branche alade/match-turns, carte ALA-04 (play_with, World::winner, tests du coordinateur par tours scriptes, match reel avec faute et match nul), ecrite sur alade/arena-actions alors en relecture ; code deja present : 12dad07 (arene et commande match de vincent, D-011) ; sur main : dfd49d1 (PR #21) ; retouchee avec ALA-07 sans changer la decision (D-027)
+relecteur prevu : dilan pour ALA-07
 
 ## contexte
 
@@ -57,9 +58,9 @@ le flux RAND reste hors de l'instantane, comme dans D-011 ; un test le fixe main
 le comportement ne change pas : les tests existants passent sans modification, et l'empreinte du match de demonstration reste c0a465bf...c7a8
 les mutants ont echoue : energy avant carried sur le test du vainqueur, l'instantane par tour sur le test de la faute, le depot sur la case du debut du tour sur le test de la mort, RAND rembobine sur le test de tests/arena.rs ; le fichier a ensuite ete restaure
 un cinquieme mutant, le test de fin apres chaque agent, etait deja vu par quatre tests existants ; il fait aussi echouer trois nouveaux tests, dont deux par scripted, qui remarque le tour qui n'a pas ete joue
-la branche part de alade/arena-actions, en relecture, pour reutiliser son module de tests sans conflit ; elle sera rebasee sur main des la fusion de ALA-03
+la branche est partie de alade/arena-actions, en relecture, pour reutiliser son module de tests sans conflit ; elle a ete rebasee sur main apres la fusion d'ALA-03 (2731f4a)
 
-relecture et comprehension de alade : a completer par alade
+relecture et comprehension de alade : a completer par alade, sur : pourquoi un instantane par agent et pas un par tour ; pourquoi une fermeture plutot qu'un trait TurnRunner, et pourquoi elle recoit un &mut dyn Environment ; pourquoi le flux RAND n'est pas restaure sur faute ; ou se fait le test de fin, et pourquoi entre deux tours ; dire aussi si la proposition a ete adoptee sans comprehension immediate
 
 ## ce qui nous ferait changer d'avis
 
