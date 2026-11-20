@@ -12,9 +12,9 @@ reference : SPEC-PBC-v1.md, version 1.8.0, annexes A, B, D, E et K
 - [ ] echanges croises avec une implementation externe et compte rendu de la seance
 - [ ] divergences reproduites corrigees avec tests de regression et journal si decision technique
 - [ ] fonctionnalites prevues et corrections d'acceptation terminees avant le 18 decembre
-- [ ] match local, deux programmes .pbc de demonstration et commande de replay verifies
-- [ ] tests de proprietes et fuzzing executes, resultats conserves
-- [ ] documentation des modules et des commandes, slides et contenu du rendu verifies
+- [x] match local, deux programmes .pbc de demonstration et commande de replay verifies
+- [x] tests de proprietes et fuzzing executes, resultats conserves
+- [x] documentation des modules et des commandes, slides et contenu du rendu verifies
 - [ ] dix entrees de journal minimum relues, statuts et comprehension renseignes honnetement
 - [ ] trois cas d'adoption sans comprehension initiale totale documentes comme demandes par le sujet, sans inventer de temoignage
 - [ ] revision integree controlee depuis un clone propre le 5 janvier
@@ -140,6 +140,23 @@ aucune divergence externe enregistree a ce jour ; aucun echange externe effectue
 points ouverts pour la livraison integree : match, deux fichiers de demonstration et replay, proprietes, fuzzing, documentation finale et slides, dix journaux relus, revues techniques et interop externe
 la commande match et les fichiers agents/idler.pbc et agents/harvester.pbc sont encore absents
 aucun correctif Rust ni nouvelle decision d'architecture pour cette preparation
+
+## compte rendu du 20 novembre 2026
+
+- revision controlee : 07e0d1e5e1fa6d61c51a82be1d761170d476b035 (main)
+- methode : copie de travail sur main, pas un clone propre ; seuls des fichiers du journal et de la documentation y etaient modifies, aucun fichier Rust, script ou .pbc
+- environnement : Windows, rustc 1.98.1, cargo 1.98.1, dependances du cache local
+- fmt --all -- --check : code 0
+- clippy --locked --offline --all-targets -- -D warnings : code 0
+- test --locked --offline : 228 tests passes, aucun echec ni test ignore
+- proprietes : test --test invariants, 10 proprietes proptest passees
+- scripts/demo.ps1 et scripts/replay.ps1 : code 0 ; match agents/idler.pbc agents/harvester.pbc : agent 1 gagne avec 14 portees et 9 d'energie
+- empreinte du transcript : c0a465bfe4e2f8a05c338334391b0abf00f186334dad7b428bcab507abb8c7a8, identique sur deux executions et a agents/demo-match.sha256
+- fuzzing : non relance, cargo-fuzz ne lie pas sous Windows ; resultats conserves dans fuzz/README.md (loader 3 781 954 et decoder 206 859 executions en 300 s, aucune faille), graines rejouees par tests/fuzz_seeds.rs
+- documentation : ARCHITECTURE.md decrit les modules de src, README.md, REPRODUCIBILITY.md et scripts/README.md couvrent run, match, exec et client, les quatre commandes de --help
+- slides : soutenance/slides.md et soutenance/slides.pdf presents ; git ls-tree -r --name-only de la revision : 159 fichiers, aucun fichier local de travail
+
+restent ouverts : interop externe, relecture du journal, controle depuis un clone propre le 5 janvier et remise
 
 ## gel du 5 janvier et remise
 
