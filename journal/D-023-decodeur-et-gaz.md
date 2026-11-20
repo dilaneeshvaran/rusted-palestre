@@ -1,4 +1,4 @@
-# d-017 - decodeur independant et table de gaz partagee
+# d-023 - decodeur independant et table de gaz partagee
 
 date : 2026-10-26
 auteur : yussef (brouillon assiste, a relire)

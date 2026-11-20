@@ -15,7 +15,7 @@ le jury attend, sans notes :
 3. expliquer l'alternative ecartee, et savoir en ecrire le debut
 4. montrer dans git log que la decision precede le code ou l'accompagne
 
-tant que D-017 a D-020 existent en double, deux fichiers portent le meme numero : yussef doit renumeroter les siens (regle de D-015), en D-023 a D-026, reserves dans journal/README.md (D-027)
+D-017 a D-020 ont existe en double apres la PR #22 : les entrees de yussef ont ete renumerotees D-023 a D-026 (regle de D-015, numeros reserves par D-027), par un renommage que git log --follow suit jusqu'a 907139e
 
 ## chargeur, src/pbc.rs
 

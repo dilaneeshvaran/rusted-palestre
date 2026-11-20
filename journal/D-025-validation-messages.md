@@ -1,4 +1,4 @@
-# d-019 - messages partages et validation aux frontieres
+# d-025 - messages partages et validation aux frontieres
 
 date : 2026-10-26
 auteur : yussef (brouillon assiste, a relire)
