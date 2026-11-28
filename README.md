@@ -1,363 +1,86 @@
-# Projet : Palestre — La machine à agents déterministe 🏛️⚙️
-
-![AnticPalestre.png](assets/AnticPalestre.png)
-
-## 📝 Historique des changements
-
-* `Thu Sep 04 2026`: Version initiale pour les étudiants de 5IW et 5IBC.
-
-## 🧩 1. Contexte et Objectifs
-
-Bienvenue dans le projet **Palestre**. Vous allez implémenter une **machine virtuelle déterministe**, le **format
-binaire** qu'elle exécute, et un **exécuteur distant** permettant d'exécuter des programmes agents via le réseau.
-À l'échelle réduite, c'est exactement ce qui fait tourner un *smart contract* ou une fonction *edge* : un bytecode,
-une machine à pile, un compteur de gaz, un état, et un protocole d'exécution que toute implémentation correcte
-doit reproduire à l'identique.
+# palestre
 
-**La spécification est commune à tous les groupes.** C'est la contrainte centrale du projet : votre bytecode devra
-tourner sur la machine d'un autre groupe, et votre serveur d'exécution devra produire exactement le même résultat,
-les mêmes traces, les mêmes fautes et le même gaz consommé que ceux des autres groupes pour un programme donné.
-Une divergence d'un seul bit ou d'une seule unité de gaz est ce que l'industrie appelle un *consensus bug*. Vous allez
-en trouver — c'est le but.
-
-Le sujet se compose de deux documents : le présent **`SUJET.md`** et la spécification normative **`SPEC-PBC-v1.md`** — en
-cas de contradiction, c'est elle qui fait foi, lisez-la en entier avant d'écrire une ligne.
-
-### Pourquoi ce sujet pour vos deux filières
-
-| Ce que vous écrivez              | Ce que ça devient en IBC       | Ce que ça devient en IW                |
-|----------------------------------|--------------------------------|----------------------------------------|
-| Bytecode `PBC`                   | bytecode EVM, eBPF de Solana   | bytecode WebAssembly                   |
-| Budget de gaz par tour           | `gas limit`, coût d'exécution  | quota CPU d'une fonction *edge*        |
-| Empreinte et persistance d'état  | *state root*                   | idempotence et rejeu d'un pipeline     |
-| Divergence entre implémentations | *consensus bug*, *chain split* | non-déterminisme d'un cache distribué  |
-| Vérificateur de bytecode (bonus) | vérificateur EVM / eBPF        | validation d'un module WASM non fiable |
-
-**Le pont avec WebAssembly est plus direct que la métaphore.** WASM est lui aussi une machine à pile ; son format
-binaire commence par un nombre magique (`\0asm`) suivi d'une version et de sections typées, exactement comme l'en-tête
-`PBC1` de l'annexe A ; son exécution est spécifiée pour être déterministe ; et les runtimes qui l'hébergent mesurent le
-travail effectué par un compteur — le *fuel* de `wasmtime` est le cousin de votre budget de gaz.
-
-Deux points valent d'être retenus pour la suite. D'abord, **tout module WASM est validé avant d'être exécuté** :
-typage de la pile, cohérence des branchements, bornes mémoire. C'est ce que fait le bonus « vérificateur statique » du
-§6, en miniature. Ensuite, **WASM n'a pas de saut vers une adresse arbitraire** : son flot de contrôle est structuré en
-blocs et en branchements relatifs, précisément pour que cette validation reste faisable en une passe linéaire.
-`PBC v1` fait le choix inverse et l'assume (annexe A.3) — vous découvrirez en implémentant le vérificateur pourquoi
-WASM, l'EVM avec son `JUMPDEST` et eBPF avec ses boucles bornées ont tous reculé devant le saut libre.
-
-Enfin, l'écosystème WASM se valide comme votre projet : une **suite de tests de conformité commune** que chaque runtime
-doit rejouer. C'est la même mécanique que la journée d'interopérabilité, à une autre échelle.
-
-### Les piliers du projet
-
-* **Souveraineté technique** : tout est développé *from scratch*, sauf les bibliothèques listées au §3. Le chargeur, le
-  décodeur, l'assembleur, le moteur d'exécution et le protocole réseau sont écrits à la main.
-* **Déterminisme** : c'est la propriété que tout le reste sert. Elle se démontre, elle ne se déclare pas.
-* **Conformité** : la spécification normative fait foi. Lors de la soutenance, des tests automatisés confrontent vos
-  programmes et vos exécuteurs à des cas de tests publics et cachés.
-* **Interopérabilité** : à la journée d'interopérabilité (jalon J4), tous les groupes se croisent en salle : chaque
-  bytecode contre chaque machine, chaque client contre chaque serveur.
-* **Idiomes Rust** : une machine virtuelle est un cas d'école pour les `enum`, le *pattern matching* exhaustif, les
-  types d'erreur typés, et l'arène d'indices plutôt que les références croisées.
-* **Traçabilité des décisions** : le journal (§4) fait partie intégrante du livrable et sera évalué en détail.
-
-### Les six invariants
-
-Ils sont la spécification. Vous devez les garantir et savoir les **démontrer** :
-
-1. **Déterminisme** — même bytecode, même état initial, même budget, mêmes réponses d'environnement ⇒ même trace,
-   même état final, **et même gaz consommé**. Sur n'importe quelle machine, n'importe quel système, n'importe quelle
-   implémentation conforme.
-2. **Terminaison** — toute exécution s'arrête. Un agent qui épuise son budget de gaz est interrompu (`OutOfGas`).
-3. **Atomicité du tour** — une faute annule les effets du tour sur l'agent et son état (mémoire). Ne sont pas annulés :
-   le gaz consommé, la trace, et l'action tentée. La spécification est précise
-   là-dessus (Annexe E.2) ; lisez-la deux fois.
-4. **Isolation** — un agent ne peut lire ni écrire hors de sa mémoire (indices `0..=255`) et des bornes autorisées.
-   Aucun dépassement n'est un `panic`.
-5. **Absence de `panic`** — quelle que soit l'entrée, y compris une suite d'octets aléatoire, tronquée ou adversariale,
-   la machine rend une erreur typée. Jamais un `panic`, jamais un débordement de pile natif, jamais une boucle infinie.
-   Cet invariant se teste par *fuzzing*, pas par relecture.
-6. **Coût annoncé** — le gaz consommé est fonction de la seule suite d'instructions exécutées. Jamais du temps écoulé,
-   jamais de la machine hôte, jamais de la mémoire disponible.
-
----
-
-## 🔍 2. Travail à réaliser
-
-Le socle obligatoire attendu de chaque groupe s'articule autour de **deux composants fondamentaux** :
-
-1. **Le Format (`pbc`)** — chargeur robuste, décodage et validation du format binaire `.pbc` (magic `PBC1`, version `1`,
-   table de constantes `i64`, code). Ingestion sécurisée : zéro `panic`, aucune allocation non bornée, détection
-   immédiate des binaires tronqués ou invalides (Annexe A.2). L'architecture interne, le découpage en modules, les
-   types et les API de manipulation du bytecode restent votre entière responsabilité d'ingénierie.
-
-2. **L'Exécuteur distant (`exec`)** — moteur d'exécution PBC et service réseau implémentant le protocole d'exécution
-   distante défini dans l'**Annexe K**. Ce composant gère l'exécution du bytecode, la pile, la mémoire persistante,
-   le prélèvement rigoureux du gaz (Annexe B et D), et délègue au client distant les interactions avec l'extérieur
-   (`SENSE`, `ACT`, `RAND`) par un système de rappels bidirectionnels.
-
-### Spécification CLI minimale
-
-Pour permettre l'évaluation automatisée, les tests d'interopérabilité et la confrontation entre projets, votre projet
-**DOIT** obligatoirement exposer la sous-commande suivante :
-
-```bash
-palestre exec --listen <adresse>
-```
-
-Cette commande démarre le serveur d'exécution réseau sur l'adresse spécifiée (par exemple `127.0.0.1:9000`), prêt à
-traiter les trames du protocole défini dans l'Annexe K (`OPEN`, `SUBMIT`, `EXEC`, rappels `SENSE`/`ACT`/`RAND`).
-
-### Niveau Minimal (MVP) pour 10/20
-
-Le niveau minimal fonctionnel conditionnant la validation du module (**10/20**) garantit l'acquisition du socle fondamental :
-
-1. **Chargeur et validateur PBC robuste** :
-   * Décodage et validation stricte du format binaire `PBC1` (en-tête, table des constantes, code).
-   * Tolérance absolue aux pannes : rejet systématique de tout binaire tronqué ou corrompu par une erreur typée (**zéro `panic`**, zéro crash).
-2. **Couverture de tests de l'exécution du bytecode** :
-   * Moteur d'exécution validant une couverture raisonnable des instructions pivots : manipulation de pile (`PUSH*`, `POP`, `DUP`, `SWAP`), arithmétique et comparaisons (`ADD`, `SUB`, `MUL`, `DIV`, `CMP`), mémoire persistante (`LOAD`, `STORE`), sauts (`JUMP`, `JUMPI`) et facturation déterministe du gaz.
-   * Suite de tests automatisés (`cargo test`) démontrant de manière reproductible la conformité de ce jeu d'instructions.
-3. **Démonstration de match entre agents `.pbc` simples** :
-   * Boucle de match fonctionnelle opposant deux agents simples fournis sous forme de bytecode binaire (par exemple l'agent inerte `idler` et un agent mobile basique se déplaçant ou récoltant).
-   * Exécution des tours avec mise à jour du plateau, décompte du gaz et application des actions élémentaires.
-4. **Commandes et script de reproductibilité** :
-   * Fourniture d'une commande CLI claire ou d'un court script permettant au jury de rejouer le match de démonstration et la suite de tests sans friction.
-
-### Outils de développement suggérés
-
-Pour faciliter vos tests et la mise au point de vos agents, vous comprendrez rapidement l'intérêt de disposer d'outils
-d'assemblage et de désassemblage (ou plus tard d'un langage source plus élaboré). Il vous est fortement conseillé
-de développer vos propres commandes d'outillage (par exemple au sein du même binaire `palestre`) :
-
-```bash
-palestre asm agent.pasm -o agent.pbc       # assemblage textuel
-palestre disasm agent.pbc                  # désassemblage lisible
-palestre run agent.pbc                     # exécution locale d'un agent pour test
-```
-
-La syntaxe d'un éventuel assembleur textuel est libre (mnémoniques, étiquettes, directives). Si vous le développez, une
-propriété fondamentale et particulièrement robuste à vérifier par vos tests est l'aller-retour :
-```rust
-asm(disasm(p)) == p   // pour tout binaire valide p
-```
-
-### Ouvertures et extensions libres : l'Arène et les Matches
-
-La spécification normative formalise en Annexe E le déroulement exact d'un tour (`E.2`), le comportement des capteurs
-`SENSE` (`E.3`), des actions `ACT` (`E.4`) et les conditions d'arbitrage et de victoire (`E.5`).
-
-Vous êtes libres de concevoir votre propre moteur de simulation d'arène locale, permettant d'opposer deux programmes
-sur une grille avec ressources et murs. Vous pouvez également imaginer des visualiseurs (TUI ou graphiques), des tournois
-automatisés ou des langages de haut niveau. Ces développements sont vivement encouragés et valorisés dans le cadre des
-ouvertures et bonus (§6).
-
----
-
-## 🛠 3. Contraintes Techniques
-
-### Langage et Bibliothèques
-
-* **Langage** : Rust, édition 2021 ou 2024.
-* **Pas de `unsafe`** : `#![forbid(unsafe_code)]` sur l'ensemble de votre moteur d'exécution et de décodage. Sans exception.
-* **Pas d'`async`** : ni `async`/`await`, ni `tokio`, ni `futures`. Ce n'est pas une préférence de style : un runtime
-  asynchrone introduit un ordonnancement non maîtrisé, source de non-déterminisme. La machine est **monotâche par construction** :
-  une boucle, un compteur ordinal, aucune concurrence au cœur de l'exécution.
-* **Concurrence** : attendue pour le service réseau (Annexe K), et **`std` uniquement** — `thread::scope`, `mpsc`, `Mutex`.
-  Chaque connexion TCP traite ses requêtes de manière déterministe.
-* **Qualité exigée** :
-  * Minimisation des `unwrap()`, `expect()` et `panic!()` (tolérés uniquement dans les tests unitaires). Dans le moteur
-    d'exécution et le décodeur, ils sont **strictement interdits** : l'invariant 5 les exclut par construction.
-  * **Aucune allocation** dans la boucle d'exécution d'un tour. Pile, mémoire et pile d'appels sont de taille fixe et bornée :
-    dimensionnez vos tampons à l'avance.
-* **Ce qui sort du cours sera interrogé en priorité.** Vous répondez de chaque ligne de code présente dans votre dépôt. Une
-  construction que vous savez expliquer, motiver et modifier en direct vous rapporte des points ; une construction opaque
-  ou adoptée aveuglément vous en coûtera.
-* **Dépendances autorisées** (toute autre bibliothèque doit être validée préalablement) :
-  * `sha2` (calculs de hachage SHA-256)
-  * `thiserror` (types d'erreurs idiomatiques)
-  * `clap` (parsing d'arguments en ligne de commande)
-  * `serde`, `serde_json` (sérialisation des trames réseau et configurations, jamais dans la boucle interne de la VM)
-  * `rand` (pour vos tests ou la génération de cartes)
-  * `proptest` (tests de propriétés)
-  * `criterion` (benchmarking et mesure de performance)
-  * `arbitrary`, `cargo-fuzz` (fuzzing et validation de robustesse)
-* **Interdits explicites** :
-  * Machines virtuelles et interpréteurs tiers (`wasmi`, `wasmtime`, `rhai`, `revm`, `mlua`, etc.).
-  * Générateurs de parseurs (`pest`, `nom`, `lalrpop`, `chumsky`). Si vous réalisez un assembleur ou compilateur, votre parseur s'écrit à la main.
-
-### Recommandations de tests et bonnes pratiques
-
-* Tests unitaires exhaustifs par module (décodage, cycle de gaz, instructions, fautes, trames réseau).
-* **Tests de propriétés (recommandé)** : l'utilisation d'une bibliothèque comme `proptest` constitue une excellente pratique pour éprouver automatiquement les invariants fondamentaux :
-  * Déterminisme absolu de l'exécution pour une mémoire et des entrées identiques.
-  * Terminaison garantie et respect du budget de gaz sur bytecode arbitraire.
-  * Atomicité du tour en cas de faute (restauration d'état conforme à E.2).
-  * Si vous implémentez un assembleur/désassembleur : l'aller-retour `asm(disasm(p)) == p`.
-* **Fuzzing (bonne pratique)** : fuzzer le chargeur binaire et le décodeur (`cargo-fuzz` / `arbitrary`) est une pratique vivement encouragée pour consolider l'invariant 5 (absence totale de `panic` sur des suites d'octets hostiles, aléatoires ou corrompues).
-
----
-
-## 🤝 4. Modalités de réalisation
-
-* **Groupes** : 3 ou 4 personnes. Charge estimée : 30h par étudiant.
-* **Git** : commits nominatifs. L'historique Git doit impérativement refléter une contribution réelle et équilibrée de
-  chaque participant.
-* **Interface graphique ou TUI** : facultative, valorisée en bonus.
-
-### Calendrier et jalons indicatifs
-
-Les jalons ci-dessous constituent des repères de progression suggérés pour organiser votre travail :
-
-| Jalon   | Attendu                                                                                              | Vérification                                                   |
-|---------|------------------------------------------------------------------------------------------------------|----------------------------------------------------------------|
-| **J1**  | Dépôt configuré, CI en place, chargeur PBC, validation du binaire et décodeur d'instructions         | Tests unitaires du chargeur et du décodeur validés             |
-| **J2**  | Moteur d'exécution complet : pile, arithmétique, gaz, sauts, appels, fautes typées                   | Tests des instructions, du budget de gaz et des 16 fautes      |
-| **J3**  | Exécuteur distant : serveur réseau TCP implémentant les trames de l'Annexe K                         | Sessions, exécutions et rappels `SENSE`/`ACT`/`RAND` conformes |
-| **J4**  | **Journée d'interopérabilité (en salle)** : confrontation des clients et serveurs entre groupes      | Échanges croisés de bytecode et de serveurs `palestre exec`    |
-| **J5**  | Consolidation des tests, bonnes pratiques (propriétés, fuzzing), documentation d'architecture        | Suite de tests consolidée, documentation finalisée             |
-| **Gel** | Dernier commit pris en compte la veille de la soutenance                                             | `git log`                                                      |
-
-### Le journal de décisions (ADR) 📓
-
-L'assistance par intelligence artificielle est **autorisée sans restriction**. En contrepartie, vous devez impérativement
-tenir un journal de décisions d'architecture (ADR) versionné dans votre dépôt :
-
-* **Un fichier par décision** : dans le répertoire `journal/`, nommé par exemple `journal/D-001-structure-vm.md`.
-* **En-tête** : identifiant, date, auteurs, statut (`proposée` / `adoptée` / `révisée` / `abandonnée`), commits concernés.
-* **Cinq sections obligatoires** :
-  1. **Contexte** — le problème ou la question d'architecture rencontrée ;
-  2. **Options envisagées** — au moins deux alternatives crédibles, avec leurs compromis ;
-  3. **Ce que l'assistant IA a proposé** — fidèlement retranscrit, y compris lorsque la suggestion était exacte ou erronée ;
-  4. **Ce que nous avons décidé, et pourquoi** — les raisons techniques du choix retenu par l'équipe ;
-  5. **Ce qui nous ferait changer d'avis** — le signal technique ou la métrique qui montrerait que le choix était sous-optimal.
-* **Règle d'antériorité** : les décisions doivent être commitées au fil de l'eau, avant ou en même temps que le code associé.
-  Un journal rédigé rétrospectivement en bloc dans les derniers jours ne sera pas crédible.
-* **Attendu** : au moins **dix entrées**, dont **au moins trois** où la proposition de l'assistant a été adoptée initialement
-  sans compréhension immédiate totale. L'honnêteté intellectuelle et le recul critique sont directement notés.
-* **Condition impérative pour les bonus (palier 16–20)** : Tout bonus ou ouverture revendiqué lors de l'évaluation doit
-  obligatoirement faire l'objet d'un fichier ADR dédié dans `journal/D-xxx.md`. Cette entrée doit spécifier précisément le
-  besoin, les options de conception étudiées, ce que l'assistant IA a proposé, les arbitrages retenus et les tests
-  prouvant son bon fonctionnement. Aucun point au titre des bonus ne sera accordé sans cette traçabilité formelle.
-
----
-
-## ⚖️ 5. Évaluation et Intelligence Artificielle
-
-L'IA est un outil d'assistance, pas un remplaçant. Aucune règle purement formelle ne peut empêcher un modèle de générer du code : le seul filtre souverain et irréfutable est le clavier, sans réseau, devant le jury lors de la soutenance.
-
-### Critères d'évaluation
-
-Le projet est évalué selon cinq dimensions complémentaires :
-
-1. **Architecture et Conception** :
-   * Clarté et modularité de la conception, séparation nette entre le format PBC (`pbc`), le moteur d'exécution et la couche réseau (`exec`).
-   * Modélisation rigoureuse des états et des erreurs (typage fort) : les états invalides sont inreprésentables.
-   * Utilisation judicieuse des traits et de la généricité en Rust.
-
-2. **Conformité et Déterminisme** :
-   * Validation stricte du format binaire PBC et respect scrupuleux de la spécification `SPEC-PBC-v1.md` (jeu d'instructions B.3, cycle de gaz B.2, liste fermée des 16 fautes B.5).
-   * Interopérabilité réseau : conformité complète au protocole de l'Annexe K via la commande `palestre exec --listen <adresse>`.
-   * Matrice croisée lors de la soutenance : test de vos programmes sur les exécuteurs des autres groupes et de la référence.
-   * Respect absolu des six invariants fondamentaux.
-
-3. **Qualité Rust et Démarche de Test** :
-   * Code idiomatique respectant les conventions Rust : gestion exhaustive des erreurs via `Result`/`Option`.
-   * Absence totale de `panic!`, `unwrap()`, `unsafe` et d'`async`.
-   * Robustesse éprouvée par les tests : tests unitaires, démarche de tests de propriétés (`proptest`) et fuzzing du chargeur binaire.
-   * Respect strict des linters officiels : `cargo clippy -- -D warnings` et `cargo fmt` impeccables.
-
-4. **Traçabilité et Démarche d'Ingénierie** :
-   * Rigueur du journal de bord architectural (ADR) dans `journal/` illustrant une progression chronologique continue et documentée.
-   * Recul critique documenté face aux propositions des assistants IA.
-   * Historique Git équilibré témoignant de la contribution réelle et mesurable de chaque membre du groupe.
-
-5. **Maîtrise en Soutenance et Live-Coding** :
-   * Clarté de la démonstration et aisance de navigation dans le code source sans réseau.
-   * Réactivité et lucidité lors des épreuves de modification en direct au clavier (MOB programming).
-   * Capacité individuelle à expliquer, justifier et modifier n'importe quelle portion du projet.
-
-### Barème officiel (Règlement ESGI)
-
-L'évaluation s'articule autour des cinq paliers réglementaires de l'établissement :
-
-* **16 à 20** : **Objectifs dépassés** — Qualité de conception exceptionnelle, robustesse sans faille démontrée par fuzzing, et bonus ambitieux pleinement opérationnels, préalablement spécifiés et minutieusement documentés dans le journal d'architecture (ADR).
-* **13 à 15** : **Ensemble des objectifs atteints** — Implémentation complète et rigoureusement conforme aux spécifications (chargeur, machine, exécuteur réseau Annexe K), couverture de tests solide, journal d'architecture complet et soutenance fluide démontrant une excellente maîtrise technique.
-* **10 à 12** : **Objectifs globalement atteints avec des écarts mineurs** — Niveau minimal (MVP) atteint : chargeur PBC sans crash, exécution fonctionnelle d'un match entre agents simples et couverture raisonnable du jeu d'instructions par des tests automatisés.
-* **5 à 9** : **Écarts majeurs par rapport aux objectifs** — Niveau minimal incomplet ou instable, gestion des erreurs défaillante, couverture de tests lacunaire, journal ADR superficiel ou difficultés significatives lors des épreuves pratiques en soutenance.
-* **0 à 4** : **Écarts critiques par rapport aux objectifs** — Non-compilation du projet, présence d'`unsafe`, d'`async` ou de `panic!`, violations répétées des invariants fondamentaux, ou projet produit par IA sans compréhension prouvée.
-
-### Niveau minimal (MVP) pour 10/20
-
-Le niveau minimal fonctionnel conditionnant la validation du module (**palier 10 à 12**) est rigoureusement contractualisé :
-
-* **Chargeur PBC robuste** : validation stricte du format binaire `PBC1`, rejet propre des entrées corrompues, incomplètes ou tronquées sans aucun crash (**zéro `panic`**).
-* **Couverture de tests de l'exécution du bytecode** : suite de tests automatisés (`cargo test`) couvrant de manière vérifiable les instructions pivots du jeu PBC (manipulation de la pile, arithmétique, mémoire persistante `LOAD`/`STORE`, sauts et gestion déterministe du gaz).
-* **Démonstration d'un match d'agents simples** : simulation fonctionnelle opposant deux agents `.pbc` élémentaires (ex: `idler`, agent de déplacement ou de récolte simple), attestant du bon déroulement des tours, de la mise à jour de l'état du monde et de la terminaison.
-* **Reproductibilité immédiate** : commandes CLI directes ou court script automatisé facilitant la reproduction directe du match et de la suite de tests par le jury.
-
-### La soutenance orale : régulateur et malus
-
-Le code livré et gelé fixe un plafond théorique de notation. **La soutenance orale n'est pas une simple addition de points supplémentaires : elle constitue un instrument de validation et de régulation (malus).**
-
-Une excellente prestation orale confirme le niveau du livrable. En revanche, toute défaillance constatée en direct (hésitations prolongées, incapacité à retrouver l'origine d'une structure, échec lors des modifications demandées) entraîne l'application d'un **malus direct et substantiel** dégradant la note finale.
-
-#### Clause de sanction IA : dégradation jusqu'à 0/20
-
-L'intelligence artificielle est un assistant de productivité, non un auteur de substitution. **Tout écart significatif entre le niveau technique du code présenté et l'incapacité individuelle ou collective à le défendre, l'expliquer ou le modifier en direct au clavier sans réseau entraînera une dégradation drastique de la note, pouvant descendre jusqu'à 0/20 s'il est avéré que le projet a été produit par IA sans action ni compréhension réelles des étudiants.**
-
-### Les épreuves pratiques : Le chapeau 🎩
-
-La soutenance s'articule autour de deux chapeaux et d'épreuves concrètes au clavier :
-
-* **Le jury pioche dans votre journal (ADR)** : Une décision d'architecture est tirée au sort. Vous devez la résumer sans notes, montrer le code qui l'implémente, expliquer l'alternative écartée (voire en implémenter le début), et justifier l'antériorité de la décision dans `git log`.
-* **Vous piochez dans un chapeau de questions de code** : Questions techniques transversales, communes à toutes les implémentations et conçues sur la base de la spécification :
-    * **Navigation individuelle (sans clavier, sans réseau)** : localiser instantanément où est appliqué un invariant, expliquer la transition d'un opcode, justifier un type d'erreur ou la durée de vie d'une référence (`&mut`). **L'incapacité à naviguer dans son propre code est éliminatoire.**
-    * **Conformité & cas limites** : diagnostiquer et faire passer un cas de test inédit ou une trame malformée.
-    * **Spécification v2** : ajout d'une instruction ou modification d'une règle de gaz ; analyse des tests impactés.
-    * **Interopérabilité** : identification d'un cas de divergence face à un bytecode ou un serveur tiers.
-    * **Concurrence & Réseau** : justification rigoureuse des primitives de synchronisation standard (`Arc`, `Mutex`, `RwLock`, `mpsc`) ou traitement des coupures réseau.
-
-#### Format des modifications en direct : MOB programming
-
-L'épreuve collective de modification s'effectue en direct sous format **MOB programming** :
-* **Un seul clavier pour l'équipe**, pendant que les autres membres guident et conçoivent la solution.
-* **Le clavier tourne au hasard toutes les trois minutes**, imposant une compréhension collective et continue du code.
-* À la fin du temps imparti, la suite de tests (`cargo test`) doit être au vert.
-* L'évaluation porte autant sur la méthode que sur le résultat : temps de localisation, pertinence du guidage collectif et surtout **réaction lucide face aux erreurs du compilateur Rust** (comprendre un message du borrow checker plutôt que tenter des `clone()` au hasard).
-
-### La journée d'interopérabilité (Jalon J4)
-
-Organisée en séance collective en décembre, elle permet de confronter vos implémentations en direct : tests de vos binaires PBC
-sur les machines des camarades, vérification des échanges réseau via `palestre exec`. Aucun point n'est attribué ce jour-là :
-c'est une occasion privilégiée de détecter les divergences de consensus et d'enrichir votre journal de décisions.
-
----
-
-## 🎁 6. Pistes de Bonus
-
-Pour dépasser les objectifs (palier 16 à 20 du Règlement ESGI) :
-
-> **Règle impérative d'éligibilité des bonus** :  
-> Aucun bonus ne sera valorisé au titre du palier 16–20 s'il n'est pas **précisément spécifié, implémenté avec rigueur et intégralement documenté dans un fichier ADR dédié (`journal/D-xxx.md`)**.  
-> Ce document doit expliciter le problème technique résolu, les options architecturales envisagées, le recul critique face aux propositions de l'IA et la stratégie de tests automatisés associée. Tout bonus non documenté dans l'ADR ou non maîtrisé lors du live-coding en soutenance sera ignoré.
-
-* **Assembleur et désassembleur textuels** : outillage de développement complet (compilation d'une syntaxe textuelle libre vers `.pbc`,
-  désassemblage lisible, test de propriété `asm(disasm(p)) == p`).
-* **Arène complète et simulation de tournois** : implémentation intégrale de l'Annexe E (monde, grille, tours, arbitrage),
-  permettant de simuler des matches multi-agents et d'organiser des compétitions de stratégie en local.
-* **Vérificateur statique de bytecode** : analyse statique préalable du bytecode garantissant *avant toute exécution*
-  qu'aucun saut n'atterrit hors des limites ou sur une cible invalide, et bornant la hauteur maximale de pile (analogue aux vérificateurs WASM/EVM).
-* **Fuzzing différentiel** : test automatisé confrontant votre exécuteur à celui d'un autre groupe pour détecter les cas de divergences subtiles.
-* **Langage source de haut niveau** : conception d'un compilateur pour un langage source dédié (avec variables, boucles, fonctions),
-  compilant vers le bytecode PBC, écrit entièrement à la main sans générateur de parseur.
-* **Optimisations de la VM** : mise en œuvre de techniques avancées de machine virtuelle (*threaded code dispatch*, super-instructions)
-  avec benchmarks rigoureux sous `criterion`.
-* **Rejeu visuel (TUI ou Web/WASM)** : interface visuelle animant le déroulement d'une partie ou l'état de la machine tour par tour
-  (en consommant passivement les données d'exécution sans recalculer les règles).
-* **Cible `no_std` et portage WebAssembly** : rendre votre moteur d'exécution compilable en environnement embarqué sans `std` (`alloc` seul),
-  ou exécutable dans un navigateur web via WebAssembly.
-* **Preuve de fraude et exécution répartie** : modèle de calcul vérifiable où le client exécute et fournit des preuves d'état que le serveur vérifie.
-
----
-*Affûtez votre code et rendez-vous à la palestre !* 🏛️⚙️
+deterministic stack virtual machine for .pbc bytecode, with a TCP execution server (annex K) and a local match between two agents
+
+- subject : SUJET.md
+- spec : SPEC-PBC-v1.md (the spec wins if they disagree)
+
+## requirements
+
+- git
+- rust stable with cargo, rustfmt and clippy : install with rustup from https://rustup.rs
+- internet for the first build only, to download the dependencies
+
+## setup
+
+    git clone https://github.com/dilaneeshvaran/rusted-palestre.git
+    cd rusted-palestre
+    cargo build --locked
+
+the binary is target/debug/palestre (palestre.exe on windows)
+run every command below from the project root
+
+## commands
+
+    cargo run --locked -- --help
+
+everything after -- goes to palestre, not to cargo
+
+run one program locally, in a world of one empty cell :
+
+    cargo run --locked -- run agents/harvester.pbc
+    cargo run --locked -- run agents/harvester.pbc --repeat 3 --transcript
+
+- --repeat N : plays N turns, each one keeps the memory of the previous one
+- --transcript : prints every SENSE, ACT and RAND callback with its answer
+
+play the demo match :
+
+    cargo run --locked -- match agents/idler.pbc agents/harvester.pbc
+
+expected end : turn 40, winner: agent 1
+
+start the server (stop with Ctrl+C, use 0.0.0.0:9000 to accept other machines) :
+
+    cargo run --locked -- exec --listen 127.0.0.1:9000
+
+in a second terminal, run a program through the server :
+
+    cargo run --locked -- client 127.0.0.1:9000 agents/harvester.pbc
+
+the output is the same as run ; client also accepts --repeat and --transcript
+
+## tests
+
+    cargo test --locked
+
+the same checks as the ci :
+
+    cargo fmt --all -- --check
+    cargo clippy --locked --all-targets -- -D warnings
+    cargo test --locked
+    cargo build --locked
+
+fuzzing needs nightly and linux : see fuzz/README.md
+
+## demo and replay
+
+windows :
+
+    powershell -ExecutionPolicy Bypass -File scripts/demo.ps1
+    powershell -ExecutionPolicy Bypass -File scripts/replay.ps1
+
+linux, macos, git bash :
+
+    bash scripts/demo.sh
+    bash scripts/replay.sh
+
+- demo : runs the tests, builds, plays the match, ends with demo: ok
+- replay : plays the match twice and compares the sha256, ends with replay: ok
+
+## more
+
+- ARCHITECTURE.md : modules and data flow
+- REPRODUCIBILITY.md : every command with its expected output
+- agents/README.md, scripts/README.md, fuzz/README.md, tests/interop/README.md
+- journal/ : the decisions

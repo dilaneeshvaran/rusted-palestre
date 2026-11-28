@@ -1,4 +1,4 @@
-# d-018 - trames bornees sur des flux Read et Write
+# d-024 - trames bornees sur des flux Read et Write
 
 date : 2026-10-26
 auteur : yussef (brouillon assiste, a relire)

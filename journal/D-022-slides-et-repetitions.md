@@ -21,7 +21,7 @@ manquant :
 - aucun suivi des contributions des quatre membres
 - les seances de yussef tournent toutes les 10 minutes et non toutes les 3, et ne couvrent que son perimetre
 - aucune question sur le chargeur, le coeur de la vm, l'environnement, l'arene, la concurrence du serveur, le client, la cli ou le fuzzing
-- aucune procedure pour tirer une entree du journal, alors que D-017 a D-020 existent en double depuis la fusion des cartes de yussef
+- aucune procedure pour tirer une entree du journal, alors que D-017 a D-020 existaient en double depuis la fusion des cartes de yussef (ses entrees sont depuis renumerotees D-023 a D-026)
 
 ## options envisagees
 
@@ -35,7 +35,7 @@ manquant :
 ## ce que l'assistant ia a propose
 
 verifier ce qui existait avant d'ecrire : le materiel de yussef et de vincent, RELEASE.md et le format d'epreuve du sujet
-signaler deux problemes trouves en chemin : la collision D-017 a D-020, et la documentation d'ALA-05 depassee par les cartes de yussef, mise a jour dans un commit a part
+signaler deux problemes trouves en chemin : la collision D-017 a D-020, reglee depuis par le renumerotage des entrees de yussef en D-023 a D-026, et la documentation d'ALA-05 depassee par les cartes de yussef, mise a jour dans un commit a part
 trois formats de slides, avec Marp recommande ; alade l'a retenu
 20 slides : 18 pour 19 minutes 30 de parole, et deux annexes ; chaque note d'orateur commence par l'orateur et sa duree
 une repartition de la parole d'apres ce que chacun a construit selon git log, et non selon les cartes annoncees : pbc.rs, par exemple, n'a ete modifie que par dilan

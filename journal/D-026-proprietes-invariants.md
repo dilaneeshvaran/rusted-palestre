@@ -1,4 +1,4 @@
-# d-020 - proprietes generees et echecs reproductibles
+# d-026 - proprietes generees et echecs reproductibles
 
 date : 2026-10-26
 auteur : yussef (brouillon assiste, a relire)

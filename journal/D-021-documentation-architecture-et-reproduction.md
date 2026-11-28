@@ -2,7 +2,7 @@
 
 date : 2026-10-26
 auteur : alade
-statut : proposée
+statut : révisée
 commits concernes : branche alade/architecture-docs, carte ALA-05 (ARCHITECTURE.md, REPRODUCIBILITY.md et leur releve de verification) ; aucun code modifie, commit de code verifie : dfd49d1 sur main ; mise a jour sur la branche alade/soutenance, code verifie : 6430eae ; le commit de main sera reporte dans l'index apres fusion
 
 ## contexte
@@ -56,6 +56,8 @@ mise a jour du 26 octobre, apres la fusion de YUS-01 a YUS-08 : gas_cost est pas
 la documentation suit ces changements, l'echange reseau a ete releve par un proxy entre un vrai client et un vrai serveur, et le releve refait sur 6430eae donne 226 tests ; aucune commande ni sortie publiee n'a change
 
 relecture et comprehension de alade : a completer par alade
+
+revision du 28 novembre (D-029) : avant la remise en zip, README.md devient un guide court pour un premier clone et le sujet est renomme SUJET.md sans changer un octet, l'option ecartee ici
 
 ## ce qui nous ferait changer d'avis
 

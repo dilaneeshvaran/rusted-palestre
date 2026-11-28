@@ -12,7 +12,7 @@ La preparation documentaire est faite. La capacite a expliquer et modifier sans 
 5. Remettre ce dossier a Alade avant le 22 decembre ; la remise effective n'a pas ete faite par l'assistant.
 
 Les chemins de code et commandes partent de la racine du projet. Le dossier accompagne
-tests/interop, tests/YUS-05.md et journal/D-017 a D-020.
+tests/interop, tests/YUS-05.md et journal/D-023 a D-026.
 
 ## Materiel verifie pour Alade
 

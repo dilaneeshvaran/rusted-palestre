@@ -35,21 +35,20 @@ une entree part dans la meme PR que le code qu'elle explique, ou avant lui ; une
 | D-018 | monde et capteurs                      | alade   | proposée | ALA-02, ALA-07 | 19a293f, retouchee avec ALA-07 ; code : 12dad07 |
 | D-019 | actions de l'arene                     | alade   | proposée | ALA-03, ALA-07 | 2731f4a, retouchee avec ALA-07 ; code : 12dad07 |
 | D-020 | tours du match, annulation et vainqueur | alade   | proposée | ALA-04, ALA-07 | dfd49d1, retouchee avec ALA-07 ; code : 12dad07 |
-| D-021 | documentation d'architecture et de reproduction | alade   | proposée | ALA-05         | 6430eae ; code verifie : dfd49d1, puis 6430eae |
+| D-021 | documentation d'architecture et de reproduction | alade   | révisée  | ALA-05         | 6430eae ; code verifie : dfd49d1, puis 6430eae |
 | D-022 | slides, plan de parole et repetitions  | alade   | proposée | ALA-06         | ajoutee avec ALA-06 ; code verifie : 6430eae   |
+| D-023 | decodeur et table de gaz partagee      | yussef  | proposée | YUS-01, YUS-07 | 907139e (PR #22) sous le numero D-017, renumerotee ensuite |
+| D-024 | trames bornees                         | yussef  | proposée | YUS-03, YUS-07 | 907139e (PR #22) sous le numero D-018, renumerotee ensuite |
+| D-025 | validation des messages                | yussef  | proposée | YUS-04, YUS-07 | 907139e (PR #22) sous le numero D-019, renumerotee ensuite |
+| D-026 | proprietes et invariants               | yussef  | proposée | YUS-05, YUS-07 | 907139e (PR #22) sous le numero D-020, renumerotee ensuite |
 | D-027 | suivi des entrees de l'environnement et de l'arene | alade   | proposée | ALA-07         | ajoutee avec ALA-07 ; code verifie : 9cf52af   |
 | D-028 | interoperabilite de l'arene et demo finale | alade   | proposée | ALA-08         | ajoutee avec ALA-08, a completer apres la seance |
+| D-029 | readme du projet et sujet renomme      | dilan   | proposée |                | a remplir au commit ; revise D-021              |
 
-| D-017 | decodeur et table de gaz partagee      | yussef  | proposée | YUS-01, YUS-07 | 907139e (PR #22) ; numero reserve : D-023 |
-| D-018 | trames bornees                        | yussef  | proposée | YUS-03, YUS-07 | 907139e (PR #22) ; numero reserve : D-024 |
-| D-019 | validation des messages               | yussef  | proposée | YUS-04, YUS-07 | 907139e (PR #22) ; numero reserve : D-025 |
-| D-020 | proprietes et invariants              | yussef  | proposée | YUS-05, YUS-07 | 907139e (PR #22) ; numero reserve : D-026 |
-
-D-017 a D-020 sont redigees le 26 octobre apres les implementations concernees.
-Leurs numeros sont libres dans la copie locale inspectee ; verifier main a
-l'ouverture de la PR et renumeroter en cas de collision, selon la regle ci-dessus.
+D-023 a D-026 sont redigees le 26 octobre apres les implementations concernees.
 Leur statut reste proposee jusqu'a la relecture d'Alade et la confirmation de
 comprehension par Yussef. Aucun echange de relecture n'est atteste ici.
-27 octobre, ALA-07 : ces quatre numeros etaient deja pris sur main par les entrees d'alade (PR #18 a #21) avant la fusion de la PR #22 ; D-023 a D-026 sont reserves, dans le meme ordre, au renumerotage de ces entrees par yussef, et leurs fichiers ne sont pas modifies ici
+27 octobre, ALA-07 : ces quatre entrees, fusionnees avec la PR #22 sous les numeros D-017 a D-020, deja pris sur main par les entrees d'alade (PR #18 a #21) ; D-023 a D-026 leur sont reserves dans le meme ordre
+renumerotage fait ensuite par un simple renommage des fichiers et du titre, sans changer leur contenu, leur date ni leur statut ; git log --follow retrouve 907139e
 les en-tetes de D-002 a D-008 citent cbfdae8, 2e54ec4, 40f3e86, c65e028 et 142e28b : ces commits viennent de branches reecrites avant fusion et n'existent pas sur main
 2e54ec4 reste seulement sur la branche dilan/vm-stack ; la derniere colonne donne les commits de main ou retrouver chaque entree, et dilan peut corriger ses en-tetes

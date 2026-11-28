@@ -362,14 +362,14 @@ Toute faille trouvée devient une graine, rejouée ensuite par la CI.
 | D-004 tour atomique | la vm restaure la mémoire, l'arène le monde | tout restaurer dans la vm |
 | D-006 sessions TCP | un thread par connexion, rien de partagé | table partagée sous verrou, pool fixe |
 | D-011 match local | monde fixe, RAND non rembobiné sur faute | monde lu dans un fichier de carte |
-| D-021 documentation | README.md, le sujet, reste intact | le renommer en SUJET.md, proposé par l'IA |
+| D-021, D-029 documentation | README.md devient le guide, le sujet passe en SUJET.md | garder le sujet comme README.md |
 
 [à compléter : les trois cas d'adoption sans compréhension immédiate, une fois écrits dans le journal]
 
 <!--
 Alade, 0:50
 Chaque décision a ses options, ce que l'IA a proposé, notre choix et ce qui nous ferait changer d'avis.
-Nous gardons aussi les propositions refusées : par exemple, l'IA proposait de renommer le sujet en SUJET.md, et nous avons préféré le garder intact.
+Nous gardons aussi les propositions refusées : par exemple, l'IA proposait de renommer le sujet en SUJET.md ; nous l'avons d'abord refusé, puis adopté avant la remise pour qu'un premier clone trouve le guide (D-029).
 -->
 
 ---

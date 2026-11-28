@@ -22,7 +22,7 @@ manquant :
 - aucune relecture : les quatre sont au statut proposée, sans relecteur nomme
 - la ligne relecture et comprehension de alade est vide dans les quatre
 - l'index ne donne pas leurs commits de main, et les en-tetes annoncent encore une fusion a venir
-- D-017 a D-020 existent en double depuis la PR #22 ; D-022 l'a signale a yussef, sans renumerotage pour l'instant
+- D-017 a D-020 existaient en double depuis la PR #22 ; D-022 l'a signale a yussef ; ses entrees sont depuis renumerotees D-023 a D-026
 - D-017 renvoie a play pour la restauration du monde, qui est dans play_with depuis ALA-04
 - le signal de D-017, un second fichier de tests qui recopie Script, est a verifier : tests/invariants.rs et tests/interop.rs ont chacun un Script depuis YUS-05 et YUS-06
 
@@ -67,5 +67,4 @@ relecture et comprehension de alade : a completer par alade, sur : pourquoi une 
 
 dilan juge en relecture qu'un livrable n'a pas d'entree a lui, par exemple la frontiere Environment, dont seule D-002 donne des options, et seulement sur les erreurs : il faudrait une entree a part, datee du jour et marquee ecrite apres le code
 une PR qui prend un numero reserve : la reservation a la main ne suffirait plus, il faudrait produire l'index depuis git log, comme le prevoyait D-015
-yussef qui prefere garder ses numeros : ce seraient les entrees d'alade a renumeroter, avec les renvois de ARCHITECTURE.md, des slides et de D-019 et D-020
 une regle de E.2 a E.5 lue autrement a l'interop : D-019 ou D-020 passerait a révisée, et le nouveau choix aurait sa propre entree
