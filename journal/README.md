@@ -35,7 +35,7 @@ une entree part dans la meme PR que le code qu'elle explique, ou avant lui ; une
 | D-018 | monde et capteurs                      | alade   | proposée | ALA-02, ALA-07 | 19a293f, retouchee avec ALA-07 ; code : 12dad07 |
 | D-019 | actions de l'arene                     | alade   | proposée | ALA-03, ALA-07 | 2731f4a, retouchee avec ALA-07 ; code : 12dad07 |
 | D-020 | tours du match, annulation et vainqueur | alade   | proposée | ALA-04, ALA-07 | dfd49d1, retouchee avec ALA-07 ; code : 12dad07 |
-| D-021 | documentation d'architecture et de reproduction | alade   | proposée | ALA-05         | 6430eae ; code verifie : dfd49d1, puis 6430eae |
+| D-021 | documentation d'architecture et de reproduction | alade   | révisée  | ALA-05         | 6430eae ; code verifie : dfd49d1, puis 6430eae |
 | D-022 | slides, plan de parole et repetitions  | alade   | proposée | ALA-06         | ajoutee avec ALA-06 ; code verifie : 6430eae   |
 | D-023 | decodeur et table de gaz partagee      | yussef  | proposée | YUS-01, YUS-07 | 907139e (PR #22) sous le numero D-017, renumerotee ensuite |
 | D-024 | trames bornees                         | yussef  | proposée | YUS-03, YUS-07 | 907139e (PR #22) sous le numero D-018, renumerotee ensuite |
@@ -43,6 +43,7 @@ une entree part dans la meme PR que le code qu'elle explique, ou avant lui ; une
 | D-026 | proprietes et invariants               | yussef  | proposée | YUS-05, YUS-07 | 907139e (PR #22) sous le numero D-020, renumerotee ensuite |
 | D-027 | suivi des entrees de l'environnement et de l'arene | alade   | proposée | ALA-07         | ajoutee avec ALA-07 ; code verifie : 9cf52af   |
 | D-028 | interoperabilite de l'arene et demo finale | alade   | proposée | ALA-08         | ajoutee avec ALA-08, a completer apres la seance |
+| D-029 | readme du projet et sujet renomme      | dilan   | proposée |                | a remplir au commit ; revise D-021              |
 
 D-023 a D-026 sont redigees le 26 octobre apres les implementations concernees.
 Leur statut reste proposee jusqu'a la relecture d'Alade et la confirmation de
